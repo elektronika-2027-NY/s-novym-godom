@@ -1,3 +1,4 @@
+import { STRINGS, type Lang } from "../i18n";
 import { FACE_PEACH, LCD_H, LCD_W, ORNAMENT_COLORS, STOCKING_TILT, paintCharacter, roundRect } from "./lcd";
 import type { GameSnapshot } from "../game/types";
 import type { FaceDrawState } from "./lcd";
@@ -134,6 +135,7 @@ export function drawBonusScene(
   ctx: CanvasRenderingContext2D,
   state: GameSnapshot,
   face: FaceDrawState,
+  lang: Lang = "ru",
 ): void {
   const milestone = state.bonusMilestone || 100;
   const legendary = milestone === 1000;
@@ -277,7 +279,9 @@ export function drawBonusScene(
   ctx.scale(pop, pop);
   ctx.textAlign = "center";
   ctx.lineJoin = "round";
-  const headline = legendary ? "1000! ЛЕГЕНДАРНЫЙ МУЛЬТИК!" : String(milestone) + "! " + theme.title;
+  const tr = STRINGS[lang];
+  const themeTitle = tr.bonusThemes[themeIndex] ?? theme.title;
+  const headline = legendary ? tr.legendaryHeadline : String(milestone) + "! " + themeTitle;
   ctx.font = "900 " + (legendary ? 46 : 50) + "px 'Trebuchet MS', sans-serif";
   ctx.lineWidth = 8;
   ctx.strokeStyle = "#7a0d12";
@@ -287,7 +291,7 @@ export function drawBonusScene(
   if (legendary) {
     ctx.font = "800 24px 'Trebuchet MS', sans-serif";
     ctx.fillStyle = "#ffffff";
-    ctx.fillText("ТЫСЯЧА ОЧКОВ — ВОТ ЭТО ДА!", 0, 36);
+    ctx.fillText(tr.legendarySub, 0, 36);
   }
   ctx.restore();
 
@@ -296,12 +300,12 @@ export function drawBonusScene(
   ctx.textAlign = "center";
   ctx.font = "800 22px 'Trebuchet MS', sans-serif";
   ctx.fillStyle = "#ffe9a8";
-  ctx.fillText("Следующий сюрприз на " + (milestone + 100) + "!", LCD_W / 2, LCD_H - 34);
+  ctx.fillText(tr.nextSurprise(milestone + 100), LCD_W / 2, LCD_H - 34);
   if (t >= 1200) {
     ctx.font = "700 15px 'Trebuchet MS', sans-serif";
     ctx.globalAlpha = 0.6 + 0.4 * Math.abs(Math.sin(t / 300));
     ctx.fillStyle = "#ffffff";
-    ctx.fillText("нажмите любую кнопку, чтобы продолжить", LCD_W / 2, LCD_H - 12);
+    ctx.fillText(tr.pressAnyContinue, LCD_W / 2, LCD_H - 12);
     ctx.globalAlpha = 1;
   }
   ctx.restore();

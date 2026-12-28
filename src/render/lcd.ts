@@ -1,3 +1,4 @@
+import { STRINGS, type Lang } from "../i18n";
 import { missHalves, type ChuteId, type GameSnapshot } from "../game/types";
 import { drawCroppedFace } from "../personalization/crop";
 import type { ResolvedProfile } from "../personalization/profile";
@@ -108,6 +109,7 @@ export function drawLcd(
   timeMs: number,
   background: HTMLImageElement | null = null,
   paused = false,
+  lang: Lang = "ru",
 ): void {
   ctx.save();
   ctx.clearRect(0, 0, width, height);
@@ -123,9 +125,9 @@ export function drawLcd(
   // Branch baubles stay above the stocking and arm so every chute remains readable.
   drawOrnaments(ctx, state, timeMs);
   drawMissShatter(ctx, state);
-  drawHud(ctx, state, timeMs);
-  drawPhaseBanner(ctx, state, paused);
-  if (state.phase === "bonus") drawBonusScene(ctx, state, face);
+  drawHud(ctx, state, timeMs, lang);
+  drawPhaseBanner(ctx, state, paused, lang);
+  if (state.phase === "bonus") drawBonusScene(ctx, state, face, lang);
 
   ctx.restore();
 }
@@ -645,7 +647,8 @@ function drawStocking(ctx: CanvasRenderingContext2D): void {
   ctx.stroke();
 }
 
-function drawHud(ctx: CanvasRenderingContext2D, state: GameSnapshot, timeMs: number): void {
+function drawHud(ctx: CanvasRenderingContext2D, state: GameSnapshot, timeMs: number, lang: Lang): void {
+  const tr = STRINGS[lang];
   const score = state.phase === "idle" && state.game == null
     ? Math.max(state.bestA, state.bestB)
     : state.score;
@@ -654,7 +657,7 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameSnapshot, timeMs: num
 
   ctx.fillStyle = "#101210";
   ctx.font = "800 20px 'Trebuchet MS', sans-serif";
-  ctx.fillText("MISS", 508, 120);
+  ctx.fillText(tr.miss, 508, 120);
 
   const halves = missHalves(state.missCounter, state.halfMiss);
   for (let i = 0; i < 3; i += 1) {
@@ -670,13 +673,14 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameSnapshot, timeMs: num
 
   ctx.fillStyle = "#101210";
   ctx.font = "800 18px 'Trebuchet MS', sans-serif";
-  const modeLabel = state.game === "B" ? "GAME B" : "GAME A";
-  ctx.fillText(state.phase === "idle" ? "GAME A" : modeLabel, 36, 478);
+  const modeLabel = state.game === "B" ? tr.gameB : tr.gameA;
+  ctx.fillText(state.phase === "idle" ? tr.gameA : modeLabel, 36, 478);
 
   drawSoundIcon(ctx, 704, 474, state.soundOn);
 }
 
-function drawPhaseBanner(ctx: CanvasRenderingContext2D, state: GameSnapshot, paused: boolean): void {
+function drawPhaseBanner(ctx: CanvasRenderingContext2D, state: GameSnapshot, paused: boolean, lang: Lang): void {
+  const tr = STRINGS[lang];
   if (paused && state.phase !== "idle" && state.phase !== "gameover") {
     ctx.save();
     ctx.textAlign = "center";
@@ -685,7 +689,7 @@ function drawPhaseBanner(ctx: CanvasRenderingContext2D, state: GameSnapshot, pau
     ctx.fill();
     ctx.fillStyle = "#ffe14d";
     ctx.font = "900 16px 'Trebuchet MS', sans-serif";
-    ctx.fillText("ПАУЗА", 334, 139);
+    ctx.fillText(tr.pauseBanner, 334, 139);
     ctx.restore();
     return;
   }
@@ -699,13 +703,13 @@ function drawPhaseBanner(ctx: CanvasRenderingContext2D, state: GameSnapshot, pau
     ctx.fill();
     ctx.fillStyle = "#e8f0dc";
     ctx.font = "800 14px 'Trebuchet MS', sans-serif";
-    ctx.fillText("ИГРА ОКОНЧЕНА", 334, 133);
+    ctx.fillText(tr.gameOver, 334, 133);
     ctx.font = "700 13px 'Trebuchet MS', sans-serif";
-    ctx.fillText("Попытка #" + state.sessionAttempts + " · Рекорд " + best, 334, 155);
+    ctx.fillText(tr.attemptAndBest(state.sessionAttempts, best), 334, 155);
     if (state.newRecord) {
       ctx.fillStyle = "#ffe14d";
       ctx.font = "900 16px 'Trebuchet MS', sans-serif";
-      ctx.fillText("НОВЫЙ РЕКОРД!", 334, 178);
+      ctx.fillText(tr.newRecord, 334, 178);
     }
   } else {
     ctx.fillStyle = "rgba(20, 24, 18, 0.62)";
@@ -713,9 +717,9 @@ function drawPhaseBanner(ctx: CanvasRenderingContext2D, state: GameSnapshot, pau
     ctx.fill();
     ctx.fillStyle = "#e8f0dc";
     ctx.font = "700 13px 'Trebuchet MS', sans-serif";
-    ctx.fillText("НАЖМИТЕ GAME A ИЛИ GAME B", 334, 133);
-    const parts = ["Рекорд: " + best];
-    if (state.sessionAttempts > 0) parts.push("Попытка #" + state.sessionAttempts);
+    ctx.fillText(tr.pressStart, 334, 133);
+    const parts = [tr.bestLabel(best)];
+    if (state.sessionAttempts > 0) parts.push(tr.attemptLabel(state.sessionAttempts));
     ctx.font = "700 12px 'Trebuchet MS', sans-serif";
     ctx.fillStyle = "rgba(232, 240, 220, 0.85)";
     ctx.fillText(parts.join(" · "), 334, 160);
