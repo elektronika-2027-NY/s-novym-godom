@@ -23,7 +23,7 @@ const app = document.querySelector<HTMLDivElement>("#app")!;
 app.innerHTML = `
   <div class="device">
     <div class="top-bar">
-      <button class="gift-fab" id="gift-fab" aria-label="Своё фото и имя" title="Своё фото и имя"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2l1.2-2h6.2l1.2 2h2.2A1.5 1.5 0 0 1 20 8.5v9A1.5 1.5 0 0 1 18.5 19h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="13" r="3.4"/></svg></button>
+      <button class="gift-fab" id="gift-fab" aria-label="Своё фото и имя" title="Своё фото и имя"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></svg></button>
       <div class="svc-group svc-left" aria-label="Выбор игры">
         <div class="small-key" data-key="gameA"><button class="small-btn" data-key="gameA" aria-label="Game A"></button><span>GAME A</span></div>
         <div class="small-key" data-key="gameB"><button class="small-btn" data-key="gameB" aria-label="Game B"></button><span>GAME B</span></div>
