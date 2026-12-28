@@ -506,6 +506,8 @@ export function paintCharacter(
     ctx.beginPath();
     ctx.ellipse(0, HEAD_CY, HEAD_RX - 1, HEAD_RY - 1, 0, 0, Math.PI * 2);
     ctx.clip();
+    // Keep the user's photo orientation and rotation identical to the editor regardless of body flip.
+    if (flip) ctx.scale(-1, 1);
     drawCroppedFace(
       ctx,
       face.image,
