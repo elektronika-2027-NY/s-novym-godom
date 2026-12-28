@@ -317,7 +317,7 @@ function toggleUserPause(): void {
 }
 
 function startGameIfAllowed(kind: "A" | "B"): void {
-  if (engine.phase !== "idle" && engine.phase !== "gameover" && !userPaused) return;
+  if (engine.phase !== "idle" && engine.phase !== "gameover") return;
   setUserPaused(false);
   persistScores();
   audio.cancelFinale();
