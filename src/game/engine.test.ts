@@ -244,40 +244,117 @@ describe("bonus mini-scenes", () => {
 });
 
 describe("EggEngine Santa schedule", () => {
-  it("alternates 10s and 15s hidden intervals with 5s visible windows", () => {
+  it("cycles hidden intervals by minute: 20s -> 15s -> 10s -> 20s", () => {
     let peeks = 0;
     const e = new EggEngine({
       rng: () => 0.1,
       events: { onSantaPeek: () => { peeks += 1; } },
     });
     e.start("A");
+    const stepPlaying = (ms: number) => {
+      e.phase = "playing";
+      e.missCounter = 0;
+      e.halfMiss = false;
+      e.update(ms);
+    };
+
     expect(e.santaVisible).toBe(false);
 
-    e.update(9999);
-    e.phase = "playing";
+    // Minute 1 (0..60s): hidden 20s
+    stepPlaying(19999);
     expect(e.santaVisible).toBe(false);
-    e.update(1); // 10s: appears
+    stepPlaying(1); // 20s -> appears
     expect(e.santaVisible).toBe(true);
     expect(peeks).toBe(1);
-
-    e.update(4999);
-    expect(e.santaVisible).toBe(true);
-    e.update(1); // 15s: hides for 15s
+    stepPlaying(5000); // 25s -> hides
     expect(e.santaVisible).toBe(false);
 
-    e.update(14999);
-    e.phase = "playing";
-    expect(e.santaVisible).toBe(false);
-    e.update(1); // 30s: appears again
+    // Still minute 1: 20s -> 45s appears, 50s hides
+    stepPlaying(20000);
     expect(e.santaVisible).toBe(true);
-    expect(peeks).toBe(2);
+    stepPlaying(5000);
+    expect(e.santaVisible).toBe(false);
 
-    e.update(5000); // 35s: hides for 10s again
+    // Crosses into minute 2 (>= 60s): threshold becomes 15s
+    stepPlaying(14999); // 64.999s
     expect(e.santaVisible).toBe(false);
-    e.update(9999);
-    e.phase = "playing";
-    e.update(1); // 45s: appears again
+    stepPlaying(1); // 65s -> appears after 15s
     expect(e.santaVisible).toBe(true);
-    expect(peeks).toBe(3);
+
+    // Finish minute 2 -> reach 120s (minute 3: threshold 10s)
+    stepPlaying(5000); // 70s hides
+    stepPlaying(15000); // 85s appears
+    stepPlaying(5000); // 90s hides
+    stepPlaying(15000); // 105s appears
+    stepPlaying(5000); // 110s hides
+    stepPlaying(9999); // 119.999s (still minute 2, threshold 15s)
+    expect(e.santaVisible).toBe(false);
+    stepPlaying(1); // 120s (minute 3, threshold 10s) -> appears!
+    expect(e.santaVisible).toBe(true);
+
+    // Advance across minute 3 (120..180s) -> minute 4 (>= 180s: cycles back to 20s)
+    for (let t = 120; t < 180; t += 15) {
+      stepPlaying(5000);
+      stepPlaying(10000);
+    }
+    // Last iteration hid at 170s; at 180s (minute 4) threshold is already back to 20s,
+    // so Santa stays hidden until 170s + 20s = 190s.
+    expect(e.santaVisible).toBe(false);
+    stepPlaying(9999); // 189.999s
+    expect(e.santaVisible).toBe(false);
+    stepPlaying(1); // 190s -> appears after 20s again
+    expect(e.santaVisible).toBe(true);
+  });
+});
+
+describe("EggEngine 50-point half-miss heal", () => {
+  it("heals half a broken bauble every 50 points", () => {
+    const g = engine();
+    g.start("A");
+    // Give 2.0 misses (missCounter=2, halfMiss=false)
+    g.debugSetSanta(false);
+    g.debugForceMiss();
+    g.phase = "playing";
+    g.debugForceMiss();
+    g.phase = "playing";
+    expect(g.missCounter).toBe(2);
+    expect(g.halfMiss).toBe(false);
+
+    // Catch 50th point: 2.0 -> 1.5 (missCounter=2, halfMiss=true)
+    g.debugSetScore(49);
+    g.eggInDanger = "leftDown";
+    g.basket = "rightUp";
+    g.setBasket("leftDown");
+    expect(g.score).toBe(50);
+    expect(g.missCounter).toBe(2);
+    expect(g.halfMiss).toBe(true);
+
+    // Catch 100th point: 1.5 -> 1.0 (missCounter=1, halfMiss=false)
+    g.debugSetScore(99);
+    g.eggInDanger = "leftDown";
+    g.basket = "rightUp";
+    g.setBasket("leftDown");
+    expect(g.score).toBe(100);
+    expect(g.missCounter).toBe(1);
+    expect(g.halfMiss).toBe(false);
+
+    // Catch 150th point: 1.0 -> 0.5 (missCounter=1, halfMiss=true)
+    g.phase = "playing";
+    g.debugSetScore(149);
+    g.eggInDanger = "leftDown";
+    g.basket = "rightUp";
+    g.setBasket("leftDown");
+    expect(g.score).toBe(150);
+    expect(g.missCounter).toBe(1);
+    expect(g.halfMiss).toBe(true);
+
+    // Catch 250th point: 0.5 -> 0.0 (missCounter=0, halfMiss=false)
+    g.debugSetScore(249);
+    g.eggInDanger = "leftDown";
+    g.basket = "rightUp";
+    g.setBasket("leftDown");
+    expect(g.score).toBe(250);
+    expect(g.missCounter).toBe(0);
+    expect(g.halfMiss).toBe(false);
   });
 });

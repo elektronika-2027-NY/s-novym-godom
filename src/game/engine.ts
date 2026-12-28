@@ -31,7 +31,8 @@ export interface EngineOptions {
 
 const STEP_FRAME_MS = 18;
 const SANTA_VISIBLE_MS = 5000;
-const SANTA_HIDDEN_INTERVALS_MS = [10000, 15000] as const;
+const SANTA_HIDDEN_BY_MINUTE_MS = [20000, 15000, 10000] as const;
+const SANTA_MINUTE_MS = 60000;
 const MISS_PAUSE_MS = 1400;
 const GAMEOVER_PAUSE_MS = 5600;
 export const BONUS_SCENE_MS = 3800;
@@ -76,7 +77,7 @@ export class EggEngine {
   private stepAccum = 0;
   private pauseLeft = 0;
   private santaTimer = 0;
-  private santaHiddenIndex = 0;
+  private playElapsedMs = 0;
   private catchFlashLeft = 0;
   private idleHenCounter = 0;
 
@@ -151,7 +152,7 @@ export class EggEngine {
     this.pauseLeft = 0;
     this.catchFlash = null;
     this.santaTimer = 0;
-    this.santaHiddenIndex = 0;
+    this.playElapsedMs = 0;
     this.santaVisible = false;
     this.bonusMilestone = 0;
     this.bonusElapsed = 0;
@@ -173,17 +174,24 @@ export class EggEngine {
     this.setBasket(stepCatcher(this.basket, side, dir));
   }
 
+  private santaHiddenIntervalMs(): number {
+    const minute = Math.floor(this.playElapsedMs / SANTA_MINUTE_MS) % SANTA_HIDDEN_BY_MINUTE_MS.length;
+    return SANTA_HIDDEN_BY_MINUTE_MS[minute]!;
+  }
+
   update(dtMs: number): void {
+    if (this.phase !== "idle" && this.phase !== "gameover") {
+      this.playElapsedMs += dtMs;
+    }
     this.santaTimer += dtMs;
     while (true) {
       const threshold = this.santaVisible
         ? SANTA_VISIBLE_MS
-        : SANTA_HIDDEN_INTERVALS_MS[this.santaHiddenIndex] ?? 10000;
+        : this.santaHiddenIntervalMs();
       if (this.santaTimer < threshold) break;
       this.santaTimer -= threshold;
       if (this.santaVisible) {
         this.santaVisible = false;
-        this.santaHiddenIndex = (this.santaHiddenIndex + 1) % SANTA_HIDDEN_INTERVALS_MS.length;
       } else {
         this.santaVisible = true;
         if (this.phase === "playing") {
@@ -375,6 +383,19 @@ export class EggEngine {
     }
   }
 
+  private healHalfMiss(): void {
+    if (this.missCounter <= 0) {
+      this.halfMiss = false;
+      return;
+    }
+    if (this.halfMiss) {
+      this.missCounter -= 1;
+      this.halfMiss = false;
+    } else {
+      this.halfMiss = true;
+    }
+  }
+
   private applyScore(): void {
     const previous = this.score;
     this.score = this.score >= 9999 ? 0 : this.score + 1;
@@ -404,6 +425,8 @@ export class EggEngine {
       this.missCounter = 0;
       this.halfMiss = false;
       this.events.onBonusClear?.();
+    } else if (this.score > 0 && this.score % 50 === 0) {
+      this.healHalfMiss();
     }
 
     if (this.game === "A" && this.score > this.bestA) this.bestA = this.score;
