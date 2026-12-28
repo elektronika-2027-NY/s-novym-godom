@@ -1,3 +1,4 @@
+import { formatGreeting, STRINGS, type Lang } from "../i18n";
 import { bakeCroppedFace, loadImage, readFileAsImage } from "../personalization/crop";
 import { sanitizeTitle, type ResolvedProfile } from "../personalization/profile";
 import { saveCustomization, type LocalCustomization } from "../personalization/storage";
@@ -7,11 +8,11 @@ export interface GiftModalApi {
   open: () => void;
   close: () => void;
   syncFromProfile: (profile: ResolvedProfile, image: HTMLImageElement | null) => void;
+  setLang: (lang: Lang) => void;
 }
 
-export function titleForName(name: string): string {
-  const clean = name.replace(/\s+/g, " ").trim();
-  return sanitizeTitle(clean ? "С новым годом, " + clean + "!" : "С новым годом!");
+export function titleForName(name: string, lang: Lang = "ru"): string {
+  return sanitizeTitle(formatGreeting(name.replace(/\s+/g, " ").trim(), lang));
 }
 
 export function mountGiftModal(
@@ -69,6 +70,7 @@ export function mountGiftModal(
   let sourceImage: HTMLImageElement | null = face.image;
   let sourceUrl: string | null = face.profile.faceUrl;
   let rotation = face.profile.rotation ?? 0;
+  let currentLang: Lang = "ru";
   let drag: { x: number; y: number; ox: number; oy: number } | null = null;
 
   const workingProfile = (): ResolvedProfile => ({
@@ -216,7 +218,7 @@ export function mountGiftModal(
     }
     if (action === "save") {
       const name = nameInput.value.trim();
-      const title = titleForName(name);
+      const title = titleForName(name, currentLang);
       const profile: ResolvedProfile = {
         ...workingProfile(),
         source: "local",
@@ -261,6 +263,30 @@ export function mountGiftModal(
     }
   });
 
+  const setLang = (lang: Lang): void => {
+    currentLang = lang;
+    const tr = STRINGS[lang];
+    const titleEl = backdrop.querySelector<HTMLElement>("#gift-title");
+    if (titleEl) titleEl.textContent = tr.modalTitle;
+    const closeBtn = backdrop.querySelector<HTMLButtonElement>(".modal-x");
+    if (closeBtn) closeBtn.setAttribute("aria-label", tr.modalClose);
+    const lblName = backdrop.querySelector<HTMLLabelElement>('label[for="gift-name"]');
+    if (lblName) lblName.textContent = tr.modalName;
+    nameInput.placeholder = tr.modalNamePlaceholder;
+    const lblFile = backdrop.querySelector<HTMLLabelElement>('label[for="gift-file"]');
+    if (lblFile) lblFile.textContent = tr.modalPhoto;
+    const lblZoom = backdrop.querySelector<HTMLLabelElement>('label[for="gift-zoom"]');
+    if (lblZoom) lblZoom.textContent = tr.modalZoom;
+    const lblRot = backdrop.querySelector<HTMLLabelElement>('label[for="gift-rotate"]');
+    if (lblRot) lblRot.textContent = tr.modalRotate;
+    const hintEl = backdrop.querySelector<HTMLElement>(".hint");
+    if (hintEl) hintEl.textContent = tr.modalHint;
+    const saveBtn = backdrop.querySelector<HTMLButtonElement>(".save-btn");
+    if (saveBtn) saveBtn.textContent = tr.modalSave;
+    const privEl = backdrop.querySelector<HTMLElement>(".privacy-note");
+    if (privEl) privEl.textContent = tr.modalPrivacy;
+  };
+
   return {
     open: () => {
       fill(face.profile, face.image);
@@ -268,5 +294,6 @@ export function mountGiftModal(
     },
     close,
     syncFromProfile: fill,
+    setLang,
   };
 }

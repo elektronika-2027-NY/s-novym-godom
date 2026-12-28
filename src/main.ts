@@ -1,5 +1,5 @@
 import "./styles.css";
-import { MUSIC_TRACKS, PiezoAudio, nextMusicVolume, type AudioMode } from "./audio/piezo";
+import { MUSIC_TRACKS, PiezoAudio, nextMusicVolume } from "./audio/piezo";
 import { EggEngine } from "./game/engine";
 import { isChuteId, type ChuteId, type Side } from "./game/types";
 import { loadImage } from "./personalization/crop";
@@ -19,6 +19,7 @@ import {
 import { drawLcd, santaHatReady, type FaceDrawState } from "./render/lcd";
 import { mountGiftModal } from "./ui/giftModal";
 import { needsRotatePrompt } from "./ui/orientation";
+import { formatGreeting, loadLang, saveLang, STRINGS, type Lang } from "./i18n";
 
 const app = document.querySelector<HTMLDivElement>("#app")!;
 
@@ -27,14 +28,14 @@ app.innerHTML = `
     <div class="top-bar">
       <button class="gift-fab" id="gift-fab" aria-label="Своё фото и имя" title="Своё фото и имя">🎁</button>
       <div class="svc-group svc-left" aria-label="Выбор игры и пауза">
-        <div class="small-key" data-key="gameA"><button class="small-btn" data-key="gameA" aria-label="Game A"></button><span>GAME A</span></div>
-        <div class="small-key" data-key="gameB"><button class="small-btn" data-key="gameB" aria-label="Game B"></button><span>GAME B</span></div>
-        <div class="small-key" data-key="pause"><button class="small-btn" data-key="pause" aria-label="Пауза" title="Пауза"></button><span id="pause-label">PAUSE</span></div>
+        <div class="small-key" data-key="gameA"><button class="small-btn" data-key="gameA" aria-label="Игра А"></button><span id="gameA-label">ИГРА А</span></div>
+        <div class="small-key" data-key="gameB"><button class="small-btn" data-key="gameB" aria-label="Игра Б"></button><span id="gameB-label">ИГРА Б</span></div>
+        <div class="small-key" data-key="pause"><button class="small-btn" data-key="pause" aria-label="Пауза" title="Пауза"></button><span id="pause-label">ПАУЗА</span></div>
       </div>
       <div class="svc-group svc-right" aria-label="Громкость, звук и мелодия">
-        <div class="small-key" data-key="volume"><button class="small-btn" data-key="volume" aria-label="Громкость музыки: 100%" title="Громкость музыки: 100%"></button><span id="volume-label">VOL: 100%</span></div>
-        <div class="small-key" data-key="sound"><button class="small-btn" data-key="sound" aria-label="Звук: музыка и эффекты" title="Звук: музыка и эффекты"></button><span id="sound-label">SOUND: ALL</span></div>
-        <div class="small-key" data-key="music"><button class="small-btn" data-key="music" aria-label="Music track"></button><span id="music-label">CLASSIC</span></div>
+        <div class="small-key" data-key="volume"><button class="small-btn" data-key="volume" aria-label="Громкость музыки: 100%" title="Громкость музыки: 100%"></button><span id="volume-label">ГРОМ: 100%</span></div>
+        <div class="small-key" data-key="sound"><button class="small-btn" data-key="sound" aria-label="Звук: музыка и эффекты" title="Звук: музыка и эффекты"></button><span id="sound-label">ЗВУК: ВСЁ</span></div>
+        <div class="small-key" data-key="music"><button class="small-btn" data-key="music" aria-label="Music track"></button><span id="music-label">Классика</span></div>
       </div>
       <button class="fs-fab hidden" id="fs-fab" type="button" title="Во весь экран" aria-label="Во весь экран"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/></svg></button>
     </div>
@@ -53,7 +54,8 @@ app.innerHTML = `
             <img class="lcd-bg" id="lcd-bg" src="./assets/lcd_clean_bg.png" alt="" />
             <canvas id="lcd"></canvas>
           </div>
-          <p class="screen-caption">ЭЛЕКТРОНИКА 2027</p>
+          <p class="screen-caption" id="screen-caption">ЭЛЕКТРОНИКА 2027</p>
+          <button type="button" class="lang-switch" id="lang-switch" aria-label="Переключить язык: Русский / English"><span class="lang-opt active" data-lang="ru">RU</span><span class="lang-sep">/</span><span class="lang-opt" data-lang="en">EN</span></button>
         </div>
       </div>
       <div class="right-rail">
@@ -75,7 +77,7 @@ app.innerHTML = `
         <span class="rotate-arrow"></span>
       </div>
       <h2 id="portrait-title">Поверните телефон горизонтально</h2>
-      <p>Для игры в «Электронику-2027» нужен альбомный режим и крепкие нервы</p>
+      <p id="portrait-body">Для игры в «Электронику-2027» нужен альбомный режим и крепкие нервы</p>
       <img class="portrait-santa" src="./assets/santa_panic.png" alt="Дед Мороз в бешенстве с консолью" />
     </div>
   </div>
@@ -88,6 +90,13 @@ const giftFab = document.querySelector<HTMLButtonElement>("#gift-fab")!;
 const fsFab = document.querySelector<HTMLButtonElement>("#fs-fab")!;
 const portrait = document.querySelector<HTMLDivElement>("#portrait")!;
 const musicLabel = document.querySelector<HTMLSpanElement>("#music-label")!;
+const gameALabel = document.querySelector<HTMLSpanElement>("#gameA-label")!;
+const gameBLabel = document.querySelector<HTMLSpanElement>("#gameB-label")!;
+const pauseLabel = document.querySelector<HTMLSpanElement>("#pause-label")!;
+const screenCaption = document.querySelector<HTMLParagraphElement>("#screen-caption")!;
+const langSwitch = document.querySelector<HTMLButtonElement>("#lang-switch")!;
+const portraitTitle = document.querySelector<HTMLHeadingElement>("#portrait-title")!;
+const portraitBody = document.querySelector<HTMLParagraphElement>("#portrait-body")!;
 
 const audio = new PiezoAudio();
 const engine = new EggEngine({
@@ -118,6 +127,7 @@ let orientationPaused = false;
 let userPaused = false;
 let landscapeLockTried = false;
 let musicTrack = loadMusicTrack();
+let currentLang: Lang = loadLang();
 
 const modal = mountGiftModal(app, face, (next, image) => {
   profile = next;
@@ -145,7 +155,7 @@ volumeDirection = audio.getMusicVolume() <= 0 ? 1 : -1;
   updateVolumeLabel();
 updateSoundLabel();
   audio.setTrack(musicTrack);
-  updateMusicLabel();
+  applyLang(currentLang);
   engine.setBests(loadBest(profile.id, "A"), loadBest(profile.id, "B"));
   engine.bestScore = Math.max(engine.bestScore, loadBestScore());
   try {
@@ -172,7 +182,7 @@ function loop(ts: number): void {
   lastTs = ts;
   if (!sceneFrozen && !orientationPaused && !userPaused) engine.update(dt);
   if (userPaused && (engine.phase === "idle" || engine.phase === "gameover")) setUserPaused(false);
-  drawLcd(ctx, canvas.clientWidth, canvas.clientHeight, engine.snapshot(), face, ts, lcdBackground, userPaused);
+  drawLcd(ctx, canvas.clientWidth, canvas.clientHeight, engine.snapshot(), face, ts, lcdBackground, userPaused, currentLang);
   requestAnimationFrame(loop);
 }
 
@@ -262,7 +272,8 @@ function updateFullscreenButton(): void {
   const show = fullscreenSupported() && !isInstalledDisplay();
   fsFab.classList.toggle("hidden", !show);
   const active = Boolean(fullscreenElement());
-  const label = active ? "Выйти из полного экрана" : "Во весь экран";
+  const tr = STRINGS[currentLang];
+  const label = active ? tr.fsExit : tr.fsEnter;
   fsFab.title = label;
   fsFab.setAttribute("aria-label", label);
   fsFab.innerHTML = active
@@ -293,7 +304,8 @@ function setUserPaused(paused: boolean): void {
   userPaused = paused;
   pauseButton.classList.toggle("is-paused", paused);
   pauseButton.setAttribute("aria-pressed", String(paused));
-  const title = paused ? "Продолжить игру" : "Пауза";
+  const tr = STRINGS[currentLang];
+  const title = paused ? tr.resumeTitle : tr.pauseTitle;
   pauseButton.title = title;
   pauseButton.setAttribute("aria-label", title);
   if (!paused) lastTs = performance.now();
@@ -307,15 +319,9 @@ const volumeButton = document.querySelector<HTMLButtonElement>('.small-btn[data-
 const soundLabel = document.querySelector<HTMLSpanElement>("#sound-label")!;
 const soundButton = document.querySelector<HTMLButtonElement>('.small-btn[data-key="sound"]')!;
 
-const SOUND_MODE_TEXT: Record<AudioMode, { label: string; title: string }> = {
-  all: { label: "SOUND: ALL", title: "Sound: music and SFX" },
-  sfx: { label: "SOUND: SFX", title: "Sound: SFX only (music off)" },
-  off: { label: "SOUND: OFF", title: "Sound: off" },
-};
-
 function updateSoundLabel(): void {
   const mode = audio.getMode();
-  const text = SOUND_MODE_TEXT[mode];
+  const text = STRINGS[currentLang].soundMode[mode];
   soundLabel.textContent = text.label;
   soundLabel.title = text.title;
   soundButton.title = text.title;
@@ -327,10 +333,43 @@ let volumeDirection: -1 | 1 = -1;
 
 function updateVolumeLabel(): void {
   const vol = audio.getMusicVolume();
-  volumeLabel.textContent = `VOL: ${vol}%`;
-  const title = `Громкость музыки: ${vol}%`;
+  const tr = STRINGS[currentLang];
+  volumeLabel.textContent = `${tr.volPrefix}: ${vol}%`;
+  const title = tr.volTitle(vol);
   volumeButton.title = title;
   volumeButton.setAttribute("aria-label", title);
+}
+
+function applyLang(lang: Lang): void {
+  currentLang = lang;
+  document.documentElement.lang = lang;
+  const tr = STRINGS[lang];
+  gameALabel.textContent = tr.gameA;
+  gameBLabel.textContent = tr.gameB;
+  pauseLabel.textContent = tr.pause;
+  screenCaption.textContent = tr.caption;
+  giftFab.title = tr.giftTitle;
+  giftFab.setAttribute("aria-label", tr.giftTitle);
+  portraitTitle.textContent = tr.portraitTitle;
+  portraitBody.textContent = tr.portraitBody;
+  langSwitch.title = tr.langSwitchTitle;
+  langSwitch.setAttribute("aria-label", tr.langSwitchTitle);
+  langSwitch.querySelectorAll<HTMLElement>(".lang-opt").forEach((el) => {
+    el.classList.toggle("active", el.dataset.lang === lang);
+  });
+  const pauseTitle = userPaused ? tr.resumeTitle : tr.pauseTitle;
+  pauseButton.title = pauseTitle;
+  pauseButton.setAttribute("aria-label", pauseTitle);
+  if (profile.source === "default" || profile.source === "local") {
+    const nextTitle = formatGreeting(profile.name, lang);
+    greeting.textContent = nextTitle;
+    document.title = nextTitle;
+  }
+  updateVolumeLabel();
+  updateSoundLabel();
+  updateMusicLabel();
+  updateFullscreenButton();
+  modal.setLang(lang);
 }
 
 function cycleVolume(): void {
@@ -347,9 +386,9 @@ function cycleSound(): void {
 }
 
 function updateMusicLabel(): void {
-  const track = MUSIC_TRACKS[musicTrack]!;
-  musicLabel.textContent = track.title;
-  musicLabel.title = `${track.title} · ${musicTrack + 1}/${MUSIC_TRACKS.length}`;
+  const title = STRINGS[currentLang].tracks[musicTrack] ?? MUSIC_TRACKS[musicTrack]!.title;
+  musicLabel.textContent = title;
+  musicLabel.title = `${title} · ${musicTrack + 1}/${MUSIC_TRACKS.length}`;
 }
 
 async function cycleMusic(): Promise<void> {
@@ -364,7 +403,7 @@ app.addEventListener("pointerdown", async (event) => {
   void lockLandscape();
   await unlockAudio();
   if (orientationPaused && !target.closest("#gift-fab") && !target.closest("#fs-fab") && !target.closest(".modal-backdrop")) return;
-  if (engine.bonusActive && !userPaused && !target.closest(".modal-backdrop") && !target.closest("#gift-fab") && !target.closest("#fs-fab") && !target.closest('[data-key="pause"]')) {
+  if (engine.bonusActive && !userPaused && !target.closest(".modal-backdrop") && !target.closest("#gift-fab") && !target.closest("#fs-fab") && !target.closest("#lang-switch") && !target.closest('[data-key="pause"]')) {
     consumeBonusInput();
     return;
   }
@@ -516,6 +555,11 @@ giftFab.addEventListener("click", () => {
 });
 fsFab.addEventListener("click", () => {
   void toggleFullscreen();
+});
+langSwitch.addEventListener("click", () => {
+  const next: Lang = currentLang === "ru" ? "en" : "ru";
+  saveLang(next);
+  applyLang(next);
 });
 document.addEventListener("fullscreenchange", updateFullscreenButton);
 document.addEventListener("webkitfullscreenchange", updateFullscreenButton);
