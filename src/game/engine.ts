@@ -20,6 +20,7 @@ export interface EngineEvents {
   onSantaPeek?: () => void;
   onHundred?: () => void;
   onBonusClear?: () => void;
+  onHalfHeal?: () => void;
   onGameOver?: () => void;
 }
 
@@ -394,6 +395,7 @@ export class EggEngine {
     } else {
       this.halfMiss = true;
     }
+    this.events.onHalfHeal?.();
   }
 
   private applyScore(): void {

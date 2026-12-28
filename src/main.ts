@@ -100,6 +100,7 @@ const engine = new EggEngine({
     onSantaPeek: () => audio.santaAppear(),
     onHundred: () => audio.bonusJingle(),
     onBonusClear: () => audio.bonusChime(),
+    onHalfHeal: () => audio.healBauble(),
     onGameOver: () => {
       audio.finale();
       persistScores();

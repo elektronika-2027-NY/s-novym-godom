@@ -131,6 +131,33 @@ export class PiezoAudio {
     }
   }
 
+  /** Playful cartoon "boing-pop-ding!" sound when a half-bauble heals at 50-pt milestones. */
+  healBauble(): void {
+    if (!this.sfxEnabled || this.held) return;
+    const ctx = this.ensure();
+    const t0 = ctx.currentTime;
+
+    // 1. Bouncy cartoon upward "bloop-boing!" sweep
+    const osc = ctx.createOscillator();
+    const amp = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(290, t0);
+    osc.frequency.exponentialRampToValueAtTime(760, t0 + 0.09);
+    osc.frequency.exponentialRampToValueAtTime(520, t0 + 0.14);
+    osc.frequency.exponentialRampToValueAtTime(1180, t0 + 0.22);
+    amp.gain.setValueAtTime(0.0001, t0);
+    amp.gain.exponentialRampToValueAtTime(0.22, t0 + 0.015);
+    amp.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.24);
+    osc.connect(amp);
+    amp.connect(ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + 0.26);
+
+    // 2. Cheeky arcade "pop-ding!" sparkle on top
+    this.beep(1046, 0.06, 0.11, "square", 0.14);
+    this.beep(1568, 0.11, 0.12, "triangle", 0.21);
+  }
+
   bonusJingle(): void {
     this.melody([784, 988, 1174, 1318, 1568], 0.08, 0.08);
   }

@@ -358,3 +358,32 @@ describe("EggEngine 50-point half-miss heal", () => {
     expect(g.halfMiss).toBe(false);
   });
 });
+
+describe("EggEngine onHalfHeal event", () => {
+  it("fires when a half-miss is healed and stays silent at zero misses", () => {
+    let heals = 0;
+    const g = new EggEngine({
+      rng: () => 0.2,
+      events: { onHalfHeal: () => { heals += 1; } },
+    });
+    g.start("A");
+    // Zero misses at 50 points -> no heal sound
+    g.debugSetScore(49);
+    g.eggInDanger = "leftDown";
+    g.basket = "rightUp";
+    g.setBasket("leftDown");
+    expect(heals).toBe(0);
+
+    // 1 miss at 150 points -> heals and fires onHalfHeal
+    g.debugSetSanta(false);
+    g.debugForceMiss();
+    g.phase = "playing";
+    g.debugSetScore(149);
+    g.eggInDanger = "leftDown";
+    g.basket = "rightUp";
+    g.setBasket("leftDown");
+    expect(heals).toBe(1);
+    expect(g.missCounter).toBe(1);
+    expect(g.halfMiss).toBe(true);
+  });
+});
