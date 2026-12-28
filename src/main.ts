@@ -191,10 +191,6 @@ async function lockLandscape(): Promise<void> {
   }
 }
 
-function isPhoneLandscape(): boolean {
-  return window.matchMedia("(orientation: landscape) and (max-height: 540px), (orientation: landscape) and (max-width: 980px)").matches;
-}
-
 type FullscreenDocument = Document & {
   webkitFullscreenElement?: Element | null;
   webkitExitFullscreen?: () => Promise<void> | void;
@@ -223,11 +219,6 @@ function isInstalledDisplay(): boolean {
     window.matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches ||
     nav.standalone === true
   );
-}
-
-async function requestGameFullscreen(): Promise<void> {
-  if (!isPhoneLandscape() || fullscreenElement() || !fullscreenSupported() || isInstalledDisplay()) return;
-  await enterFullscreen();
 }
 
 async function enterFullscreen(): Promise<void> {
@@ -348,13 +339,11 @@ app.addEventListener("pointerdown", async (event) => {
     persistScores();
     audio.cancelFinale();
     engine.start("A");
-    void requestGameFullscreen();
   } else if (key === "gameB" && keyButton) {
     pressVisual(keyButton);
     persistScores();
     audio.cancelFinale();
     engine.start("B");
-    void requestGameFullscreen();
   } else if (key === "sound" && keyButton) {
     pressVisual(keyButton);
     cycleSound();
@@ -427,13 +416,11 @@ window.addEventListener("keydown", async (event) => {
     persistScores();
     audio.cancelFinale();
     engine.start("A");
-    void requestGameFullscreen();
   } else if (key === "F2" || key === "]") {
     await unlockAudio();
     persistScores();
     audio.cancelFinale();
     engine.start("B");
-    void requestGameFullscreen();
   } else if (key === "0" || key === "u" || key === "U") {
     cycleSound();
   } else if (key === "n" || key === "N") {
