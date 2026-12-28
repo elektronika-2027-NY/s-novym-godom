@@ -401,3 +401,15 @@ describe("EggEngine session timer", () => {
     expect(g.snapshot().playElapsedMs).toBe(0);
   });
 });
+
+describe("EggEngine negative dtMs safety", () => {
+  it("ignores non-positive dtMs without hanging or corrupting timers", () => {
+    const g = new EggEngine({ rng: () => 0.2 });
+    g.start("A");
+    g.update(-5);
+    g.update(0);
+    expect(g.snapshot().playElapsedMs).toBe(0);
+    g.update(1000);
+    expect(g.snapshot().playElapsedMs).toBe(1000);
+  });
+});

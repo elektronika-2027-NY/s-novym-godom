@@ -178,7 +178,7 @@ function persistScores(): void {
 }
 
 function loop(ts: number): void {
-  const dt = Math.min(48, ts - lastTs);
+  const dt = Math.max(0, Math.min(48, ts - lastTs));
   lastTs = ts;
   if (!sceneFrozen && !orientationPaused && !userPaused) engine.update(dt);
   if (userPaused && (engine.phase === "idle" || engine.phase === "gameover")) setUserPaused(false);

@@ -177,11 +177,12 @@ export class EggEngine {
   }
 
   private santaHiddenIntervalMs(): number {
-    const minute = Math.floor(this.playElapsedMs / SANTA_MINUTE_MS) % SANTA_HIDDEN_BY_MINUTE_MS.length;
-    return SANTA_HIDDEN_BY_MINUTE_MS[minute]!;
+    const minute = Math.floor(Math.max(0, this.playElapsedMs) / SANTA_MINUTE_MS) % SANTA_HIDDEN_BY_MINUTE_MS.length;
+    return SANTA_HIDDEN_BY_MINUTE_MS[minute] ?? SANTA_HIDDEN_BY_MINUTE_MS[0]!;
   }
 
   update(dtMs: number): void {
+    if (!(dtMs > 0)) return;
     if (this.phase !== "idle" && this.phase !== "gameover") {
       this.playElapsedMs += dtMs;
     }
@@ -190,7 +191,7 @@ export class EggEngine {
       const threshold = this.santaVisible
         ? SANTA_VISIBLE_MS
         : this.santaHiddenIntervalMs();
-      if (this.santaTimer < threshold) break;
+      if (!(threshold > 0) || this.santaTimer < threshold) break;
       this.santaTimer -= threshold;
       if (this.santaVisible) {
         this.santaVisible = false;
