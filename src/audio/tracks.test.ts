@@ -4,10 +4,10 @@ import { MUSIC_TRACKS } from "./piezo";
 describe("New Year music tracks", () => {
   it("cycles four melodies ending with Бубенцы", () => {
     expect(MUSIC_TRACKS.map((track) => track.title)).toEqual([
-      "Классика",
-      "Аркада",
-      "Вальс",
-      "Бубенцы",
+      "CLASSIC",
+      "ARCADE",
+      "WALTZ",
+      "JINGLE",
     ]);
     expect(MUSIC_TRACKS.map((track) => track.src)).toEqual([
       "./audio/ny_jingle_01_classic.mp3",

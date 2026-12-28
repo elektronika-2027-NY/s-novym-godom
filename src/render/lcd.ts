@@ -107,6 +107,7 @@ export function drawLcd(
   face: FaceDrawState,
   timeMs: number,
   background: HTMLImageElement | null = null,
+  paused = false,
 ): void {
   ctx.save();
   ctx.clearRect(0, 0, width, height);
@@ -123,7 +124,7 @@ export function drawLcd(
   drawOrnaments(ctx, state, timeMs);
   drawMissShatter(ctx, state);
   drawHud(ctx, state, timeMs);
-  drawPhaseBanner(ctx, state);
+  drawPhaseBanner(ctx, state, paused);
   if (state.phase === "bonus") drawBonusScene(ctx, state, face);
 
   ctx.restore();
@@ -648,6 +649,7 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameSnapshot, timeMs: num
   const score = state.phase === "idle" && state.game == null
     ? Math.max(state.bestA, state.bestB)
     : state.score;
+  drawSevenSegmentTimer(ctx, 172, 58, state.playElapsedMs);
   drawSevenSegment(ctx, 500, 58, score, 4);
 
   ctx.fillStyle = "#101210";
@@ -674,37 +676,49 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameSnapshot, timeMs: num
   drawSoundIcon(ctx, 704, 474, state.soundOn);
 }
 
-function drawPhaseBanner(ctx: CanvasRenderingContext2D, state: GameSnapshot): void {
+function drawPhaseBanner(ctx: CanvasRenderingContext2D, state: GameSnapshot, paused: boolean): void {
+  if (paused && state.phase !== "idle" && state.phase !== "gameover") {
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.fillStyle = "rgba(20, 24, 18, 0.72)";
+    roundRect(ctx, 244, 116, 180, 34, 8);
+    ctx.fill();
+    ctx.fillStyle = "#ffe14d";
+    ctx.font = "900 16px 'Trebuchet MS', sans-serif";
+    ctx.fillText("ПАУЗА", 334, 139);
+    ctx.restore();
+    return;
+  }
   if (state.phase === "playing" || state.phase === "miss" || state.phase === "bonus") return;
   ctx.save();
   ctx.textAlign = "center";
   const best = Math.max(state.bestScore, state.bestA, state.bestB);
   if (state.phase === "gameover") {
     ctx.fillStyle = "rgba(20, 24, 18, 0.7)";
-    roundRect(ctx, 176, 62, 316, state.newRecord ? 74 : 54, 10);
+    roundRect(ctx, 176, 114, 316, state.newRecord ? 74 : 54, 10);
     ctx.fill();
     ctx.fillStyle = "#e8f0dc";
     ctx.font = "800 14px 'Trebuchet MS', sans-serif";
-    ctx.fillText("ИГРА ОКОНЧЕНА", 334, 81);
+    ctx.fillText("ИГРА ОКОНЧЕНА", 334, 133);
     ctx.font = "700 13px 'Trebuchet MS', sans-serif";
-    ctx.fillText("Попытка #" + state.sessionAttempts + " · Рекорд " + best, 334, 103);
+    ctx.fillText("Попытка #" + state.sessionAttempts + " · Рекорд " + best, 334, 155);
     if (state.newRecord) {
       ctx.fillStyle = "#ffe14d";
       ctx.font = "900 16px 'Trebuchet MS', sans-serif";
-      ctx.fillText("НОВЫЙ РЕКОРД!", 334, 126);
+      ctx.fillText("НОВЫЙ РЕКОРД!", 334, 178);
     }
   } else {
     ctx.fillStyle = "rgba(20, 24, 18, 0.62)";
-    roundRect(ctx, 188, 70, 292, 28, 8);
+    roundRect(ctx, 188, 114, 292, 28, 8);
     ctx.fill();
     ctx.fillStyle = "#e8f0dc";
     ctx.font = "700 13px 'Trebuchet MS', sans-serif";
-    ctx.fillText("НАЖМИТЕ GAME A ИЛИ GAME B", 334, 89);
+    ctx.fillText("НАЖМИТЕ GAME A ИЛИ GAME B", 334, 133);
     const parts = ["Рекорд: " + best];
     if (state.sessionAttempts > 0) parts.push("Попытка #" + state.sessionAttempts);
     ctx.font = "700 12px 'Trebuchet MS', sans-serif";
     ctx.fillStyle = "rgba(232, 240, 220, 0.85)";
-    ctx.fillText(parts.join(" · "), 334, 116);
+    ctx.fillText(parts.join(" · "), 334, 160);
   }
   ctx.restore();
 }
@@ -784,6 +798,24 @@ function drawSevenSegment(ctx: CanvasRenderingContext2D, x: number, y: number, v
   for (let i = 0; i < digits; i += 1) {
     drawDigit(ctx, x + i * 36, y, Number(text[i] ?? "0"));
   }
+}
+
+function drawSevenSegmentTimer(ctx: CanvasRenderingContext2D, x: number, y: number, elapsedMs: number): void {
+  const totalSec = Math.max(0, Math.floor(elapsedMs / 1000));
+  const mins = Math.min(99, Math.floor(totalSec / 60));
+  const secs = totalSec % 60;
+  const mm = String(mins).padStart(2, "0");
+  const ss = String(secs).padStart(2, "0");
+  drawDigit(ctx, x, y, Number(mm[0]));
+  drawDigit(ctx, x + 36, y, Number(mm[1]));
+  // Classic 7-segment LCD colon between minutes and seconds.
+  ctx.fillStyle = "#101210";
+  roundRect(ctx, x + 69, y + 12, 4.5, 4.5, 1.2);
+  ctx.fill();
+  roundRect(ctx, x + 69, y + 26, 4.5, 4.5, 1.2);
+  ctx.fill();
+  drawDigit(ctx, x + 84, y, Number(ss[0]));
+  drawDigit(ctx, x + 120, y, Number(ss[1]));
 }
 
 const SEGMENTS: Record<number, number[]> = {

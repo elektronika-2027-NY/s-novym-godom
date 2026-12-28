@@ -12,10 +12,10 @@ const CHUTE_FREQ: Record<ChuteId, number> = {
 const MUSIC_VOLUME = 0.4;
 
 export const MUSIC_TRACKS = [
-  { id: 0, title: "Классика", src: "./audio/ny_jingle_01_classic.mp3" },
-  { id: 1, title: "Аркада", src: "./audio/ny_jingle_02_arcade.mp3" },
-  { id: 2, title: "Вальс", src: "./audio/ny_jingle_03_waltz.mp3" },
-  { id: 3, title: "Бубенцы", src: "./audio/ny_jingle_04_jingle_bells.mp3" },
+  { id: 0, title: "CLASSIC", src: "./audio/ny_jingle_01_classic.mp3" },
+  { id: 1, title: "ARCADE", src: "./audio/ny_jingle_02_arcade.mp3" },
+  { id: 2, title: "WALTZ", src: "./audio/ny_jingle_03_waltz.mp3" },
+  { id: 3, title: "JINGLE", src: "./audio/ny_jingle_04_jingle_bells.mp3" },
 ] as const;
 
 export type AudioMode = "all" | "sfx" | "off";

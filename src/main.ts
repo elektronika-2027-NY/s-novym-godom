@@ -26,14 +26,15 @@ app.innerHTML = `
   <div class="device">
     <div class="top-bar">
       <button class="gift-fab" id="gift-fab" aria-label="Своё фото и имя" title="Своё фото и имя">🎁</button>
-      <div class="svc-group svc-left" aria-label="Выбор игры">
+      <div class="svc-group svc-left" aria-label="Выбор игры и пауза">
         <div class="small-key" data-key="gameA"><button class="small-btn" data-key="gameA" aria-label="Game A"></button><span>GAME A</span></div>
         <div class="small-key" data-key="gameB"><button class="small-btn" data-key="gameB" aria-label="Game B"></button><span>GAME B</span></div>
+        <div class="small-key" data-key="pause"><button class="small-btn" data-key="pause" aria-label="Пауза" title="Пауза"></button><span id="pause-label">PAUSE</span></div>
       </div>
       <div class="svc-group svc-right" aria-label="Громкость, звук и мелодия">
-        <div class="small-key" data-key="volume"><button class="small-btn" data-key="volume" aria-label="Громкость музыки: 100%" title="Громкость музыки: 100%"></button><span id="volume-label">ГРОМ: 100%</span></div>
-        <div class="small-key" data-key="sound"><button class="small-btn" data-key="sound" aria-label="Звук: музыка и эффекты" title="Звук: музыка и эффекты"></button><span id="sound-label">ЗВУК: ВСЁ</span></div>
-        <div class="small-key" data-key="music"><button class="small-btn" data-key="music" aria-label="Music track"></button><span id="music-label">Классика</span></div>
+        <div class="small-key" data-key="volume"><button class="small-btn" data-key="volume" aria-label="Громкость музыки: 100%" title="Громкость музыки: 100%"></button><span id="volume-label">VOL: 100%</span></div>
+        <div class="small-key" data-key="sound"><button class="small-btn" data-key="sound" aria-label="Звук: музыка и эффекты" title="Звук: музыка и эффекты"></button><span id="sound-label">SOUND: ALL</span></div>
+        <div class="small-key" data-key="music"><button class="small-btn" data-key="music" aria-label="Music track"></button><span id="music-label">CLASSIC</span></div>
       </div>
       <button class="fs-fab hidden" id="fs-fab" type="button" title="Во весь экран" aria-label="Во весь экран"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/></svg></button>
     </div>
@@ -114,6 +115,7 @@ let lcdBackground: HTMLImageElement | null = null;
 let lastTs = performance.now();
 let sceneFrozen = false;
 let orientationPaused = false;
+let userPaused = false;
 let landscapeLockTried = false;
 let musicTrack = loadMusicTrack();
 
@@ -168,8 +170,9 @@ function persistScores(): void {
 function loop(ts: number): void {
   const dt = Math.min(48, ts - lastTs);
   lastTs = ts;
-  if (!sceneFrozen && !orientationPaused) engine.update(dt);
-  drawLcd(ctx, canvas.clientWidth, canvas.clientHeight, engine.snapshot(), face, ts, lcdBackground);
+  if (!sceneFrozen && !orientationPaused && !userPaused) engine.update(dt);
+  if (userPaused && (engine.phase === "idle" || engine.phase === "gameover")) setUserPaused(false);
+  drawLcd(ctx, canvas.clientWidth, canvas.clientHeight, engine.snapshot(), face, ts, lcdBackground, userPaused);
   requestAnimationFrame(loop);
 }
 
@@ -283,15 +286,31 @@ function consumeBonusInput(): boolean {
   return true;
 }
 
+const pauseButton = document.querySelector<HTMLButtonElement>('.small-btn[data-key="pause"]')!;
 const volumeLabel = document.querySelector<HTMLSpanElement>("#volume-label")!;
+
+function setUserPaused(paused: boolean): void {
+  userPaused = paused;
+  pauseButton.classList.toggle("is-paused", paused);
+  pauseButton.setAttribute("aria-pressed", String(paused));
+  const title = paused ? "Продолжить игру" : "Пауза";
+  pauseButton.title = title;
+  pauseButton.setAttribute("aria-label", title);
+  if (!paused) lastTs = performance.now();
+}
+
+function toggleUserPause(): void {
+  if (engine.phase === "idle" || engine.phase === "gameover") return;
+  setUserPaused(!userPaused);
+}
 const volumeButton = document.querySelector<HTMLButtonElement>('.small-btn[data-key="volume"]')!;
 const soundLabel = document.querySelector<HTMLSpanElement>("#sound-label")!;
 const soundButton = document.querySelector<HTMLButtonElement>('.small-btn[data-key="sound"]')!;
 
 const SOUND_MODE_TEXT: Record<AudioMode, { label: string; title: string }> = {
-  all: { label: "ЗВУК: ВСЁ", title: "Звук: музыка и эффекты" },
-  sfx: { label: "ЗВУК: SFX", title: "Звук: только эффекты (музыка выкл)" },
-  off: { label: "ЗВУК: ВЫКЛ", title: "Звук: выключен" },
+  all: { label: "SOUND: ALL", title: "Sound: music and SFX" },
+  sfx: { label: "SOUND: SFX", title: "Sound: SFX only (music off)" },
+  off: { label: "SOUND: OFF", title: "Sound: off" },
 };
 
 function updateSoundLabel(): void {
@@ -308,7 +327,7 @@ let volumeDirection: -1 | 1 = -1;
 
 function updateVolumeLabel(): void {
   const vol = audio.getMusicVolume();
-  volumeLabel.textContent = `ГРОМ: ${vol}%`;
+  volumeLabel.textContent = `VOL: ${vol}%`;
   const title = `Громкость музыки: ${vol}%`;
   volumeButton.title = title;
   volumeButton.setAttribute("aria-label", title);
@@ -345,13 +364,14 @@ app.addEventListener("pointerdown", async (event) => {
   void lockLandscape();
   await unlockAudio();
   if (orientationPaused && !target.closest("#gift-fab") && !target.closest("#fs-fab") && !target.closest(".modal-backdrop")) return;
-  if (engine.bonusActive && !target.closest(".modal-backdrop") && !target.closest("#gift-fab") && !target.closest("#fs-fab")) {
+  if (engine.bonusActive && !userPaused && !target.closest(".modal-backdrop") && !target.closest("#gift-fab") && !target.closest("#fs-fab") && !target.closest('[data-key="pause"]')) {
     consumeBonusInput();
     return;
   }
   const chuteHost = target.closest<HTMLElement>("[data-chute]");
   const chute = chuteHost?.dataset.chute;
   if (chuteHost && isChuteId(chute)) {
+    if (userPaused) return;
     const button = chuteHost.matches("button") ? chuteHost : chuteHost.querySelector<HTMLElement>(".big-btn") ?? chuteHost;
     pressVisual(button);
     audio.buttonClick();
@@ -363,14 +383,19 @@ app.addEventListener("pointerdown", async (event) => {
   const keyButton = keyHost?.matches("button") ? keyHost : keyHost?.querySelector<HTMLElement>(".small-btn") ?? keyHost;
   if (key === "gameA" && keyButton) {
     pressVisual(keyButton);
+    setUserPaused(false);
     persistScores();
     audio.cancelFinale();
     engine.start("A");
   } else if (key === "gameB" && keyButton) {
     pressVisual(keyButton);
+    setUserPaused(false);
     persistScores();
     audio.cancelFinale();
     engine.start("B");
+  } else if (key === "pause" && keyButton) {
+    pressVisual(keyButton);
+    toggleUserPause();
   } else if (key === "volume" && keyButton) {
     pressVisual(keyButton);
     cycleVolume();
@@ -385,7 +410,7 @@ app.addEventListener("pointerdown", async (event) => {
 
 canvas.addEventListener("pointerdown", async (event) => {
   void lockLandscape();
-  if (orientationPaused) return;
+  if (orientationPaused || userPaused) return;
   await unlockAudio();
   if (consumeBonusInput()) return;
   const rect = canvas.getBoundingClientRect();
@@ -401,12 +426,38 @@ window.addEventListener("keydown", async (event) => {
   if (orientationPaused) return;
   const target = event.target as HTMLElement | null;
   if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+  const key = event.key;
+  if (key === " ") {
+    event.preventDefault();
+    toggleUserPause();
+    return;
+  }
+  if (userPaused) {
+    if (key === "F1" || key === "[") {
+      await unlockAudio();
+      setUserPaused(false);
+      persistScores();
+      audio.cancelFinale();
+      engine.start("A");
+    } else if (key === "F2" || key === "]") {
+      await unlockAudio();
+      setUserPaused(false);
+      persistScores();
+      audio.cancelFinale();
+      engine.start("B");
+    } else if (key === "0" || key === "u" || key === "U") {
+      cycleSound();
+    } else if (key === "n" || key === "N") {
+      await unlockAudio();
+      await cycleMusic();
+    }
+    return;
+  }
   if (engine.bonusActive) {
     event.preventDefault();
     consumeBonusInput();
     return;
   }
-  const key = event.key;
   const lower = key.length === 1 ? key.toLowerCase() : key;
   const direct: Record<string, ChuteId> = {
     q: "leftUp",

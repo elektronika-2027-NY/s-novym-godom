@@ -387,3 +387,17 @@ describe("EggEngine onHalfHeal event", () => {
     expect(g.halfMiss).toBe(true);
   });
 });
+
+describe("EggEngine session timer", () => {
+  it("tracks playElapsedMs during play and resets on a new game", () => {
+    const g = new EggEngine({ rng: () => 0.2 });
+    expect(g.snapshot().playElapsedMs).toBe(0);
+    g.update(5000);
+    expect(g.snapshot().playElapsedMs).toBe(0);
+    g.start("A");
+    g.update(15000);
+    expect(g.snapshot().playElapsedMs).toBe(15000);
+    g.start("B");
+    expect(g.snapshot().playElapsedMs).toBe(0);
+  });
+});

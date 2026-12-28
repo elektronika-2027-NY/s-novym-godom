@@ -116,6 +116,7 @@ export class EggEngine {
       sessionAttempts: this.sessionAttempts,
       bestScore: Math.max(this.bestScore, this.bestA, this.bestB),
       newRecord: this.newRecord,
+      playElapsedMs: this.playElapsedMs,
     };
   }
 

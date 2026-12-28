@@ -37,6 +37,8 @@ export interface GameSnapshot {
   bestScore: number;
   /** True when the current/last attempt beat the previous best. */
   newRecord: boolean;
+  /** Total active elapsed time of the current game session in ms. */
+  playElapsedMs: number;
 }
 
 export function emptyChutes(): Record<ChuteId, boolean[]> {
