@@ -315,6 +315,14 @@ function toggleUserPause(): void {
   if (engine.phase === "idle" || engine.phase === "gameover") return;
   setUserPaused(!userPaused);
 }
+
+function startGameIfAllowed(kind: "A" | "B"): void {
+  if (engine.phase !== "idle" && engine.phase !== "gameover" && !userPaused) return;
+  setUserPaused(false);
+  persistScores();
+  audio.cancelFinale();
+  engine.start(kind);
+}
 const volumeButton = document.querySelector<HTMLButtonElement>('.small-btn[data-key="volume"]')!;
 const soundLabel = document.querySelector<HTMLSpanElement>("#sound-label")!;
 const soundButton = document.querySelector<HTMLButtonElement>('.small-btn[data-key="sound"]')!;
@@ -422,16 +430,10 @@ app.addEventListener("pointerdown", async (event) => {
   const keyButton = keyHost?.matches("button") ? keyHost : keyHost?.querySelector<HTMLElement>(".small-btn") ?? keyHost;
   if (key === "gameA" && keyButton) {
     pressVisual(keyButton);
-    setUserPaused(false);
-    persistScores();
-    audio.cancelFinale();
-    engine.start("A");
+    startGameIfAllowed("A");
   } else if (key === "gameB" && keyButton) {
     pressVisual(keyButton);
-    setUserPaused(false);
-    persistScores();
-    audio.cancelFinale();
-    engine.start("B");
+    startGameIfAllowed("B");
   } else if (key === "pause" && keyButton) {
     pressVisual(keyButton);
     toggleUserPause();
@@ -474,16 +476,10 @@ window.addEventListener("keydown", async (event) => {
   if (userPaused) {
     if (key === "F1" || key === "[") {
       await unlockAudio();
-      setUserPaused(false);
-      persistScores();
-      audio.cancelFinale();
-      engine.start("A");
+      startGameIfAllowed("A");
     } else if (key === "F2" || key === "]") {
       await unlockAudio();
-      setUserPaused(false);
-      persistScores();
-      audio.cancelFinale();
-      engine.start("B");
+      startGameIfAllowed("B");
     } else if (key === "0" || key === "u" || key === "U") {
       cycleSound();
     } else if (key === "n" || key === "N") {
@@ -533,14 +529,10 @@ window.addEventListener("keydown", async (event) => {
   }
   if (key === "F1" || key === "[") {
     await unlockAudio();
-    persistScores();
-    audio.cancelFinale();
-    engine.start("A");
+    startGameIfAllowed("A");
   } else if (key === "F2" || key === "]") {
     await unlockAudio();
-    persistScores();
-    audio.cancelFinale();
-    engine.start("B");
+    startGameIfAllowed("B");
   } else if (key === "0" || key === "u" || key === "U") {
     cycleSound();
   } else if (key === "n" || key === "N") {
