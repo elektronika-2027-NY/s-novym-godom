@@ -1,5 +1,5 @@
 import "./styles.css";
-import { MUSIC_TRACKS, PiezoAudio, type AudioMode } from "./audio/piezo";
+import { MUSIC_TRACKS, PiezoAudio, nextMusicVolume, type AudioMode } from "./audio/piezo";
 import { EggEngine } from "./game/engine";
 import { isChuteId, type ChuteId, type Side } from "./game/types";
 import { loadImage } from "./personalization/crop";
@@ -13,6 +13,8 @@ import {
   saveMusicTrack,
   loadAudioMode,
   saveAudioMode,
+  loadMusicVolume,
+  saveMusicVolume,
 } from "./personalization/storage";
 import { drawLcd, santaHatReady, type FaceDrawState } from "./render/lcd";
 import { mountGiftModal } from "./ui/giftModal";
@@ -28,7 +30,8 @@ app.innerHTML = `
         <div class="small-key" data-key="gameA"><button class="small-btn" data-key="gameA" aria-label="Game A"></button><span>GAME A</span></div>
         <div class="small-key" data-key="gameB"><button class="small-btn" data-key="gameB" aria-label="Game B"></button><span>GAME B</span></div>
       </div>
-      <div class="svc-group svc-right" aria-label="Звук и мелодия">
+      <div class="svc-group svc-right" aria-label="Громкость, звук и мелодия">
+        <div class="small-key" data-key="volume"><button class="small-btn" data-key="volume" aria-label="Громкость музыки: 100%" title="Громкость музыки: 100%"></button><span id="volume-label">ГРОМ: 100%</span></div>
         <div class="small-key" data-key="sound"><button class="small-btn" data-key="sound" aria-label="Звук: музыка и эффекты" title="Звук: музыка и эффекты"></button><span id="sound-label">ЗВУК: ВСЁ</span></div>
         <div class="small-key" data-key="music"><button class="small-btn" data-key="music" aria-label="Music track"></button><span id="music-label">Классика</span></div>
       </div>
@@ -134,7 +137,10 @@ async function boot(): Promise<void> {
   }
   if (profile.giftMode) giftFab.classList.add("hidden");
   audio.setMode(loadAudioMode());
-  updateSoundLabel();
+audio.setMusicVolume(loadMusicVolume());
+volumeDirection = audio.getMusicVolume() <= 0 ? 1 : -1;
+  updateVolumeLabel();
+updateSoundLabel();
   audio.setTrack(musicTrack);
   updateMusicLabel();
   engine.setBests(loadBest(profile.id, "A"), loadBest(profile.id, "B"));
@@ -276,6 +282,8 @@ function consumeBonusInput(): boolean {
   return true;
 }
 
+const volumeLabel = document.querySelector<HTMLSpanElement>("#volume-label")!;
+const volumeButton = document.querySelector<HTMLButtonElement>('.small-btn[data-key="volume"]')!;
 const soundLabel = document.querySelector<HTMLSpanElement>("#sound-label")!;
 const soundButton = document.querySelector<HTMLButtonElement>('.small-btn[data-key="sound"]')!;
 
@@ -293,6 +301,24 @@ function updateSoundLabel(): void {
   soundButton.title = text.title;
   soundButton.setAttribute("aria-label", text.title);
   engine.setSound(mode !== "off");
+}
+
+let volumeDirection: -1 | 1 = -1;
+
+function updateVolumeLabel(): void {
+  const vol = audio.getMusicVolume();
+  volumeLabel.textContent = `ГРОМ: ${vol}%`;
+  const title = `Громкость музыки: ${vol}%`;
+  volumeButton.title = title;
+  volumeButton.setAttribute("aria-label", title);
+}
+
+function cycleVolume(): void {
+  const next = nextMusicVolume(audio.getMusicVolume(), volumeDirection);
+  volumeDirection = next.direction;
+  audio.setMusicVolume(next.percent);
+  saveMusicVolume(next.percent);
+  updateVolumeLabel();
 }
 
 function cycleSound(): void {
@@ -344,6 +370,9 @@ app.addEventListener("pointerdown", async (event) => {
     persistScores();
     audio.cancelFinale();
     engine.start("B");
+  } else if (key === "volume" && keyButton) {
+    pressVisual(keyButton);
+    cycleVolume();
   } else if (key === "sound" && keyButton) {
     pressVisual(keyButton);
     cycleSound();

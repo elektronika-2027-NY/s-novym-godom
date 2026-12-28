@@ -14,6 +14,7 @@ const AUDIO_MODE_KEY = "ny_egg_audio_mode";
 const AUDIO_MODES = ["all", "sfx", "off"] as const;
 export type StoredAudioMode = (typeof AUDIO_MODES)[number];
 const MUSIC_KEY = "ny-gift-music-track";
+const MUSIC_VOLUME_KEY = "ny_egg_music_volume";
 export function scoreKey(profileId: string, game: "A" | "B"): string {
   return `ny-gift-best:${profileId}:${game}`;
 }
@@ -64,6 +65,27 @@ export function saveAudioMode(mode: StoredAudioMode): void {
     localStorage.setItem(AUDIO_MODE_KEY, mode);
   } catch {
     // Storage can be unavailable; the mode still lives for this session.
+  }
+}
+
+export function loadMusicVolume(): number {
+  try {
+    const raw = localStorage.getItem(MUSIC_VOLUME_KEY);
+    if (raw === null) return 100;
+    const val = Number(raw);
+    if (!Number.isFinite(val)) return 100;
+    return Math.max(0, Math.min(100, Math.round(val / 25) * 25));
+  } catch {
+    return 100;
+  }
+}
+
+export function saveMusicVolume(percent: number): void {
+  try {
+    const clamped = Math.max(0, Math.min(100, Math.round(percent / 25) * 25));
+    localStorage.setItem(MUSIC_VOLUME_KEY, String(clamped));
+  } catch {
+    // Storage can be unavailable; the volume still lives for this session.
   }
 }
 

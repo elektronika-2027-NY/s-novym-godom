@@ -1071,6 +1071,7 @@ body.portrait-locked .fs-fab {
   width: 56px;
 }
 
+#volume-label,
 #sound-label {
   white-space: nowrap;
   max-width: none;

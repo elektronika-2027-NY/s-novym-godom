@@ -35,9 +35,22 @@ export function sfxOn(mode: AudioMode): boolean {
   return mode === "all" || mode === "sfx";
 }
 
+export const MUSIC_VOLUME_STEP = 25;
+
+/** Ping-pong music volume in 25% steps: 100 -> 75 -> 50 -> 25 -> 0 -> 25 -> ... -> 100 -> 75. */
+export function nextMusicVolume(percent: number, direction: -1 | 1): { percent: number; direction: -1 | 1 } {
+  let dir: -1 | 1 = direction;
+  if (percent <= 0) dir = 1;
+  else if (percent >= 100) dir = -1;
+  const next = Math.max(0, Math.min(100, percent + dir * MUSIC_VOLUME_STEP));
+  const nextDir: -1 | 1 = next <= 0 ? 1 : next >= 100 ? -1 : dir;
+  return { percent: next, direction: nextDir };
+}
+
 export class PiezoAudio {
   private ctx: AudioContext | null = null;
   private mode: AudioMode = "all";
+  private musicVolumePercent = 100;
   private trackIndex = 0;
   private musicBuffer: AudioBuffer | null = null;
   private musicSource: AudioBufferSourceNode | null = null;
@@ -163,6 +176,20 @@ export class PiezoAudio {
     return this.mode;
   }
 
+  getMusicVolume(): number {
+    return this.musicVolumePercent;
+  }
+
+  setMusicVolume(percent: number): void {
+    const clamped = Math.max(0, Math.min(100, Math.round(percent / MUSIC_VOLUME_STEP) * MUSIC_VOLUME_STEP));
+    this.musicVolumePercent = clamped;
+    this.applyOutput();
+  }
+
+  private effectiveMusicVolume(): number {
+    return MUSIC_VOLUME * (this.musicVolumePercent / 100);
+  }
+
   pausePlayback(): void {
     this.held = true;
     this.applyOutput();
@@ -187,11 +214,11 @@ export class PiezoAudio {
   private applyOutput(fadeSeconds = 0.03): void {
     const audible = this.musicEnabled && !this.held;
     if (this.musicGain && this.ctx && this.ctx.state === "running") {
-      this.musicGain.gain.setTargetAtTime(audible ? (this.ducked ? 0 : MUSIC_VOLUME) : 0, this.ctx.currentTime, fadeSeconds);
+      this.musicGain.gain.setTargetAtTime(audible ? (this.ducked ? 0 : this.effectiveMusicVolume()) : 0, this.ctx.currentTime, fadeSeconds);
     }
     if (this.musicEl) {
       this.musicEl.muted = !audible;
-      this.musicEl.volume = audible ? (this.ducked ? 0 : MUSIC_VOLUME) : 0;
+      this.musicEl.volume = audible ? (this.ducked ? 0 : this.effectiveMusicVolume()) : 0;
       if (audible && this.musicStarted) void this.musicEl.play().catch(() => undefined);
       if (!audible) this.musicEl.pause();
     }
@@ -270,7 +297,7 @@ export class PiezoAudio {
     const el = this.ensureMusicElement();
     const audible = this.musicEnabled && !this.held;
     el.muted = !audible;
-    el.volume = audible && !this.ducked ? MUSIC_VOLUME : 0;
+    el.volume = audible && !this.ducked ? this.effectiveMusicVolume() : 0;
     if (audible) {
       try {
         await el.play();
@@ -308,7 +335,7 @@ export class PiezoAudio {
     const gain = ctx.createGain();
     source.buffer = this.musicBuffer;
     source.loop = true;
-    gain.gain.value = this.musicEnabled && !this.held && !this.ducked ? MUSIC_VOLUME : 0;
+    gain.gain.value = this.musicEnabled && !this.held && !this.ducked ? this.effectiveMusicVolume() : 0;
     source.connect(gain);
     gain.connect(ctx.destination);
     source.start();
@@ -334,7 +361,7 @@ export class PiezoAudio {
       const el = new Audio(this.currentSrc());
       el.loop = true;
       el.preload = "auto";
-      el.volume = MUSIC_VOLUME;
+      el.volume = this.effectiveMusicVolume();
       this.musicEl = el;
     }
     return this.musicEl;
