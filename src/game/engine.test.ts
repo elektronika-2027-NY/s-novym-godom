@@ -801,3 +801,120 @@ describe("gap between consecutive spawns", () => {
     }
   }
 });
+
+describe("even chute tick sound", () => {
+  function setup(game: "A" | "B", seed = 1) {
+    const heard: ChuteId[] = [];
+    const g = new EggEngine({ rng: seededRng(seed), events: { onChuteTick: (chute) => heard.push(chute) } });
+    g.start(game);
+    g.waitLoopMax = 0;
+    const internal = g as unknown as { randomSeed: number };
+    const tick = () => {
+      heard.length = 0;
+      g.waitLoopMax = 0;
+      const before = g.eggTicks;
+      g.update(18);
+      expect(g.eggTicks).toBe(before + 1);
+      return [...heard];
+    };
+    return { g, internal, tick };
+  }
+
+  for (const game of ["A", "B"] as const) {
+    it("fires one chute tick when a bauble spawns on an empty chute in Game " + game, () => {
+      const { g, internal, tick } = setup(game);
+      for (const chute of g.liveChutes()) {
+        g.start(game);
+        g.currentHen = chute;
+        expect(tick()).toEqual([chute]);
+        expect(g.chutes[chute][0]).toBe(true);
+      }
+
+      // Spawn on another empty chute while an existing bauble remains elsewhere.
+      g.start(game);
+      const pool = g.liveChutes();
+      const other = pool[3]!;
+      const target = pool[0]!;
+      g.chutes[other][2] = true;
+      g.spawnedEggCounter = 1;
+      g.maxEggs = 3;
+      g.eggTicks = 10;
+      g.currentHen = target;
+      internal.randomSeed = 14;
+      expect(tick()).toEqual([target]);
+      expect(g.chutes[target][0]).toBe(true);
+      expect(g.chutes[other][2]).toBe(true);
+
+      // Moving an occupied chute and spawning on that same chute still fires only once.
+      g.currentHen = target;
+      g.eggTicks = 20;
+      internal.randomSeed = 14;
+      expect(tick()).toEqual([target]);
+      expect(g.spawnedEggCounter).toBe(3);
+      expect(g.chutes[target].slice(0, 3)).toEqual([true, true, false]);
+    });
+  }
+
+  it("never skips a sound tick in Game B with one bauble and five empty chutes", () => {
+    const pool = activeChutes("B");
+    for (const occupied of pool) {
+      for (const start of pool) {
+        for (const allowSpawn of [false, true]) {
+          const { g, internal, tick } = setup("B");
+          g.chutes[occupied][0] = true;
+          g.spawnedEggCounter = 1;
+          g.maxEggs = allowSpawn ? 3 : 1;
+          for (let position = 1; position <= 5; position += 1) {
+            if (position === 1) g.currentHen = start;
+            const before = JSON.stringify(g.chutes);
+            internal.randomSeed = allowSpawn ? 14 : 0;
+            if (!allowSpawn && position === 5) g.setBasket(occupied);
+            const scoreBefore = g.score;
+            const heard = tick();
+            expect(heard).toHaveLength(1);
+            expect(JSON.stringify(g.chutes) !== before || g.eggInDanger !== null).toBe(true);
+            expect(g.phase).toBe("playing");
+            if (!allowSpawn) {
+              expect(heard).toEqual([occupied]);
+              if (position < 5) expect(g.chutes[occupied][position]).toBe(true);
+              else expect(g.score).toBe(scoreBefore + 1);
+            }
+            if (g.eggInDanger) g.setBasket(g.eggInDanger);
+          }
+        }
+      }
+    }
+  });
+
+  for (const game of ["A", "B"] as const) {
+    it("fires exactly one chute tick on every playing tick with multiple baubles in Game " + game, () => {
+      let maxSimultaneous = 0;
+      let spawnTicks = 0;
+      let moveTicks = 0;
+      for (let seed = 1; seed <= 4; seed += 1) {
+        const { g, tick } = setup(game, seed * 7919);
+        g.debugSetScore(550);
+        for (let step = 0; step < 400; step += 1) {
+          if (g.phase === "bonus") g.update(4000);
+          expect(g.phase).toBe("playing");
+          const before = g.snapshot();
+          const heard = tick();
+          expect(heard, "Game " + game + ", seed " + seed + ", step " + step).toHaveLength(1);
+          const chute = heard[0]!;
+          if (g.eggInDanger) g.setBasket(g.eggInDanger);
+          if (before.chutes[chute].some(Boolean)) moveTicks += 1;
+          else {
+            spawnTicks += 1;
+            expect(g.chutes[chute][0]).toBe(true);
+          }
+          const count = CHUTES.reduce((n, c) => n + g.chutes[c].filter(Boolean).length, 0);
+          maxSimultaneous = Math.max(maxSimultaneous, count);
+        }
+        expect(g.score).toBeGreaterThan(550);
+      }
+      expect(maxSimultaneous).toBeGreaterThan(1);
+      expect(spawnTicks).toBeGreaterThan(0);
+      expect(moveTicks).toBeGreaterThan(0);
+    });
+  }
+});

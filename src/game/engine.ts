@@ -328,8 +328,9 @@ export class EggEngine {
 
     this.idleHenCounter = 0;
     for (let guard = 0; guard < pool.length; guard += 1) {
-      this.shiftCurrentHen();
-      this.maybeSpawn();
+      const ticked = this.shiftCurrentHen();
+      const spawned = this.maybeSpawn();
+      if (!ticked && spawned) this.events.onChuteTick?.(this.currentHen);
       const eggs = this.chutes[this.currentHen];
       const anyEgg = eggs.some(Boolean) || this.eggInDanger === this.currentHen;
       if (anyEgg) {
@@ -339,38 +340,42 @@ export class EggEngine {
         this.idleHenCounter += 1;
       }
       this.currentHen = nextChute(this.currentHen, pool);
-      if (this.idleHenCounter === 0 || this.idleHenCounter >= 3) break;
+      if (this.idleHenCounter === 0) break;
     }
   }
 
-  private shiftCurrentHen(): void {
+  private shiftCurrentHen(): boolean {
     const eggs = this.chutes[this.currentHen];
     if (eggs[4]) {
-      if (this.eggInDanger && this.eggInDanger !== this.currentHen) return;
+      if (this.eggInDanger && this.eggInDanger !== this.currentHen) return false;
       this.eggInDanger = this.currentHen;
       this.dropsOnLastTick += 1;
     }
-    if (eggs.some(Boolean)) {
+    const ticked = eggs.some(Boolean);
+    if (ticked) {
       this.events.onChuteTick?.(this.currentHen);
     }
     for (let i = 4; i >= 1; i -= 1) {
       eggs[i] = eggs[i - 1]!;
     }
     eggs[0] = false;
+    return ticked;
   }
 
-  private maybeSpawn(): void {
+  private maybeSpawn(): boolean {
     const pool = this.liveChutes();
-    if (!pool.includes(this.currentHen)) return;
-    if (pool.some((c) => this.chutes[c][0])) return;
+    if (!pool.includes(this.currentHen)) return false;
+    if (pool.some((c) => this.chutes[c][0])) return false;
     const eggs = this.chutes[this.currentHen];
-    if (this.spawnedEggCounter >= this.maxEggs) return;
-    if (this.spawnedEggCounter > 0 && this.eggTicks - this.lastSpawnTick <= SPAWN_GAP_TICKS) return;
+    if (this.spawnedEggCounter >= this.maxEggs) return false;
+    if (this.spawnedEggCounter > 0 && this.eggTicks - this.lastSpawnTick <= SPAWN_GAP_TICKS) return false;
     if (this.randomBit() || this.spawnedEggCounter === 0) {
       eggs[0] = true;
       this.spawnedEggCounter += 1;
       this.lastSpawnTick = this.eggTicks;
+      return true;
     }
+    return false;
   }
 
   private tryCatch(): void {
