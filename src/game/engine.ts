@@ -51,7 +51,7 @@ export class EggEngine {
   eggInDanger: ChuteId | null = null;
   crushedSide: Side | null = null;
   santaVisible = false;
-  waitLoopMax = 31;
+  waitLoopMax = 28;
   spawnedEggCounter = 0;
   maxEggs = 1;
   currentHen: ChuteId = "rightUp";
@@ -150,7 +150,7 @@ export class EggEngine {
     this.crushedSide = null;
     this.computeMaxEggs();
     this.currentHen = this.randomHen();
-    this.waitLoopMax = game === "A" ? 34 : 22;
+    this.waitLoopMax = game === "A" ? 28 : 18;
     this.basket = "rightDown";
     this.stepAccum = 0;
     this.pauseLeft = 0;
@@ -362,8 +362,8 @@ export class EggEngine {
   private maybeSpawn(): boolean {
     const pool = this.liveChutes();
     if (!pool.includes(this.currentHen)) return false;
-    if (pool.some((c) => this.chutes[c][0])) return false;
     const eggs = this.chutes[this.currentHen];
+    if (eggs[0]) return false;
     if (this.spawnedEggCounter >= this.maxEggs) return false;
     if (this.randomBit() || this.spawnedEggCounter === 0) {
       eggs[0] = true;
@@ -438,7 +438,7 @@ export class EggEngine {
 
     if (prevHundreds !== nextHundreds) {
       if (nextHundreds % 10 !== 9) {
-        this.waitLoopMax = Math.min(34, this.waitLoopMax + 7);
+        this.waitLoopMax = Math.min(28, this.waitLoopMax + 3);
       }
       this.events.onHundred?.();
       if (this.score > 0 && this.score % 100 === 0) {
@@ -467,18 +467,16 @@ export class EggEngine {
   }
 
   private computeMaxEggs(): void {
-    const hundreds = Math.floor(this.score / 100) % 10;
-    const tens = Math.floor(this.score / 10) % 10;
-    const bigScore = hundreds + tens;
     const bonus = this.game === "B" ? 1 : 0;
-    if (bigScore > 16) this.maxEggs = 12 + bonus;
-    else if (bigScore >= 14) this.maxEggs = 9 + bonus;
-    else if (bigScore >= 11) this.maxEggs = 7 + bonus;
-    else if (bigScore >= 9) this.maxEggs = 5 + bonus;
-    else if (bigScore >= 5) this.maxEggs = 4 + bonus;
-    else if (bigScore >= 1) this.maxEggs = 3 + bonus;
-    else if (this.score >= 5 && this.score <= 9) this.maxEggs = 2 + bonus;
-    else this.maxEggs = this.game === "B" ? 2 : 1;
+    if (this.score >= 450) this.maxEggs = 12 + bonus;
+    else if (this.score >= 320) this.maxEggs = 9 + bonus;
+    else if (this.score >= 220) this.maxEggs = 7 + bonus;
+    else if (this.score >= 140) this.maxEggs = 6 + bonus;
+    else if (this.score >= 80) this.maxEggs = 5 + bonus;
+    else if (this.score >= 40) this.maxEggs = 4 + bonus;
+    else if (this.score >= 15) this.maxEggs = 3 + bonus;
+    else if (this.score >= 5) this.maxEggs = 2 + bonus;
+    else this.maxEggs = 1 + bonus;
   }
 
   private clearEggs(): void {

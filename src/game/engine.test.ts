@@ -93,8 +93,86 @@ describe("EggEngine scoring and tempo", () => {
     game.basket = "rightUp";
     game.setBasket("leftDown");
     expect(game.score).toBe(100);
-    expect(game.waitLoopMax).toBe(25);
+    expect(game.waitLoopMax).toBe(21);
   });
+
+  it("starts Game A at 28 and Game B at 18", () => {
+    const game = engine();
+    expect(game.waitLoopMax).toBe(28);
+    game.start("A");
+    expect(game.waitLoopMax).toBe(28);
+    game.start("B");
+    expect(game.waitLoopMax).toBe(18);
+    game.start("A");
+    expect(game.waitLoopMax).toBe(28);
+  });
+
+  for (const mode of ["A", "B"] as const) {
+    it("accelerates every ten and gives only a short breather at hundreds in Game " + mode, () => {
+      const game = engine();
+      const internal = game as unknown as { applyScore: () => void };
+      game.start(mode);
+      let hundredStart = game.waitLoopMax;
+      for (let score = 1; score <= 300; score += 1) {
+        const before = game.waitLoopMax;
+        internal.applyScore();
+        expect(game.score).toBe(score);
+        if (score % 100 === 0) {
+          expect(game.waitLoopMax).toBe(Math.min(28, before + 3));
+          // Game B reaches the minimum interval near the end of its second hundred.
+          expect(game.waitLoopMax).toBe(Math.max(9, hundredStart - 6));
+          hundredStart = game.waitLoopMax;
+        } else if (score % 10 === 0) {
+          expect(game.waitLoopMax).toBe(Math.max(6, before - 1));
+        } else {
+          expect(game.waitLoopMax).toBe(before);
+        }
+      }
+
+      const scoreAt = (score: number, wait: number) => {
+        game.debugSetScore(score - 1);
+        game.waitLoopMax = wait;
+        internal.applyScore();
+      };
+      scoreAt(100, 27);
+      expect(game.waitLoopMax).toBe(28);
+      scoreAt(900, 10);
+      expect(game.waitLoopMax).toBe(10);
+      scoreAt(910, 6);
+      expect(game.waitLoopMax).toBe(6);
+    });
+
+    it("increases max baubles monotonically without dropping at hundreds in Game " + mode, () => {
+      const game = engine();
+      const internal = game as unknown as { applyScore: () => void };
+      game.start(mode);
+      const bonus = mode === "B" ? 1 : 0;
+      const curve: [number, number][] = [
+        [0, 1], [4, 1], [5, 2], [14, 2], [15, 3], [39, 3], [40, 4],
+        [79, 4], [80, 5], [139, 5], [140, 6], [219, 6], [220, 7],
+        [319, 7], [320, 9], [449, 9], [450, 12], [999, 12], [1000, 12], [9999, 12],
+      ];
+      for (const [score, expected] of curve) {
+        game.debugSetScore(score);
+        expect(game.maxEggs, "score " + score).toBe(expected + bonus);
+      }
+      game.debugSetScore(0);
+      let previous = game.maxEggs;
+      for (let score = 1; score <= 9999; score += 1) {
+        internal.applyScore();
+        expect(game.maxEggs, "score " + score).toBeGreaterThanOrEqual(previous);
+        previous = game.maxEggs;
+      }
+      for (const hundred of [100, 200, 300]) {
+        game.debugSetScore(hundred - 1);
+        const before = game.maxEggs;
+        internal.applyScore();
+        expect(game.score).toBe(hundred);
+        expect(game.maxEggs).toBeGreaterThanOrEqual(before);
+        expect(game.maxEggs).toBeGreaterThan(3 + bonus);
+      }
+    });
+  }
 
   it("starts Game B faster than Game A", () => {
     const game = engine();
@@ -565,7 +643,7 @@ describe("spawning and first-position guard", () => {
   };
 
   for (const game of ["A", "B"] as const) {
-    it("spawns on the tick when the first position clears without an additional gap in Game " + game, () => {
+    it("spawns on another chute while a bauble is still in the first position in Game " + game, () => {
       const g = engine();
       g.start(game);
       g.debugSetScore(550);
@@ -589,37 +667,40 @@ describe("spawning and first-position guard", () => {
       expect(g.eggTicks).toBe(n + 1);
       expect(g.chutes[first][0]).toBe(true);
       expect(g.chutes[second][3]).toBe(true);
-      expect(g.spawnedEggCounter).toBe(2);
-
-      // Once the original chute moves its bauble out of slot 0, spawn immediately.
-      favorableSpawn(g);
-      tick(g);
-      expect(g.eggTicks).toBe(n + 2);
-      expect(g.chutes[first][1]).toBe(true);
-      expect(g.chutes[first][0]).toBe(true);
+      expect(g.chutes[second][0]).toBe(true);
       expect(g.spawnedEggCounter).toBe(3);
     });
 
-    it("can spawn again on the very next tick when the first position clears in Game " + game, () => {
+    it("can spawn again on an empty chute on the very next tick in Game " + game, () => {
       const g = engine();
       g.start(game);
       g.debugSetScore(550);
       g.waitLoopMax = 0;
       tick(g);
       const n = g.eggTicks;
-      const first = g.liveChutes().find((c) => g.chutes[c][0])!;
+      const pool = g.liveChutes();
+      const first = pool.find((c) => g.chutes[c][0])!;
+      const second = pool[(pool.indexOf(first) + 1) % pool.length]!;
       expect(g.spawnedEggCounter).toBe(1);
 
       favorableSpawn(g);
       tick(g);
       expect(g.eggTicks).toBe(n + 1);
-      expect(g.chutes[first].slice(0, 3)).toEqual([true, true, false]);
+      expect(g.chutes[first][0]).toBe(true);
+      expect(g.chutes[second][0]).toBe(true);
       expect(g.spawnedEggCounter).toBe(2);
+
+      // Once the original chute moves its bauble out of slot 0, it can spawn again.
+      g.currentHen = first;
+      favorableSpawn(g);
+      tick(g);
+      expect(g.chutes[first].slice(0, 3)).toEqual([true, true, false]);
+      expect(g.spawnedEggCounter).toBe(3);
     });
 
-    it("does not spawn while another active chute has a bauble in the first position in Game " + game, () => {
+    it("only blocks spawning when the current chute's first position is occupied in Game " + game, () => {
       const g = engine();
-      const internal = g as unknown as { maybeSpawn: () => void };
+      const internal = g as unknown as { maybeSpawn: () => boolean };
       g.start(game);
       g.debugSetScore(550);
       const pool = g.liveChutes();
@@ -636,17 +717,24 @@ describe("spawning and first-position guard", () => {
           expect(g.spawnedEggCounter).toBeLessThan(g.maxEggs);
 
           favorableSpawn(g);
-          internal.maybeSpawn();
-          expect(g.chutes[current][0]).toBe(false);
-          expect(g.chutes[other][0]).toBe(true);
-          expect(g.spawnedEggCounter).toBe(1);
-
-          g.chutes[other][0] = false;
-          g.chutes[other][1] = true;
-          favorableSpawn(g);
-          internal.maybeSpawn();
+          expect(internal.maybeSpawn()).toBe(true);
           expect(g.chutes[current][0]).toBe(true);
+          expect(g.chutes[other][0]).toBe(true);
           expect(g.spawnedEggCounter).toBe(2);
+
+          // The current chute's occupied first position still blocks another spawn.
+          favorableSpawn(g);
+          expect(internal.maybeSpawn()).toBe(false);
+          expect(g.chutes[current][0]).toBe(true);
+          expect(g.chutes[other][0]).toBe(true);
+          expect(g.spawnedEggCounter).toBe(2);
+
+          g.chutes[current][0] = false;
+          g.spawnedEggCounter = g.maxEggs;
+          favorableSpawn(g);
+          expect(internal.maybeSpawn()).toBe(false);
+          expect(g.chutes[current][0]).toBe(false);
+          expect(g.spawnedEggCounter).toBe(g.maxEggs);
         }
       }
     });
@@ -718,7 +806,7 @@ describe("spawning and first-position guard", () => {
     });
 
     for (const maxSpeed of [false, true]) {
-      it("respects first-position guard and never drops two baubles on one tick in Game " + game + (maxSpeed ? " at maximum speed and high scores" : " across all levels"), () => {
+      it("respects per-chute first-position guard and never drops two baubles on one tick in Game " + game + (maxSpeed ? " at maximum speed and high scores" : " across all levels"), () => {
         for (const seed of [1, 2, 3]) {
           const tickSpawns: { chute: ChuteId; existing: number }[] = [];
           let occupiedBeforeSpawn = false;
@@ -735,11 +823,13 @@ describe("spawning and first-position guard", () => {
           const originalSpawn = internals.maybeSpawn.bind(g);
           internals.maybeSpawn = () => {
             const existing = g.spawnedEggCounter;
-            occupiedBeforeSpawn = g.liveChutes().some((c) => g.chutes[c][0]);
+            occupiedBeforeSpawn = g.chutes[g.currentHen][0]!;
             originalSpawn();
             if (occupiedBeforeSpawn) expect(g.spawnedEggCounter).toBe(existing);
             if (g.spawnedEggCounter > existing) {
               tickSpawns.push({ chute: g.currentHen, existing });
+              const firstPositions = g.liveChutes().filter((c) => g.chutes[c][0]).length;
+              parallelSpawns += firstPositions > 1 ? 1 : 0;
             }
           };
 
@@ -750,6 +840,7 @@ describe("spawning and first-position guard", () => {
           let emptySpawns = 0;
           let earlySpawns = 0;
           let highScoreSpawns = 0;
+          let parallelSpawns = 0;
 
           for (let step = 0; step < 6000; step += 1) {
             if (g.phase === "bonus") g.update(4000);
@@ -771,8 +862,6 @@ describe("spawning and first-position guard", () => {
             expect(g.eggTicks).toBe(tickBefore + 1);
             expect(g.dropsOnLastTick).toBeLessThanOrEqual(1);
             expect(tickSpawns.length).toBeLessThanOrEqual(1);
-            expect(g.liveChutes().filter((c) => g.chutes[c][0]).length).toBeLessThanOrEqual(1);
-
             const spawned = tickSpawns[0];
             if (spawned) {
               spawns += 1;
@@ -809,6 +898,7 @@ describe("spawning and first-position guard", () => {
           expect(emptySpawns).toBeGreaterThan(0);
           expect(earlySpawns).toBeGreaterThan(0);
           expect(highScoreSpawns).toBeGreaterThan(0);
+          expect(parallelSpawns).toBeGreaterThan(0);
         }
       });
     }
