@@ -253,39 +253,58 @@ describe("EggEngine Santa schedule", () => {
     e.start("B");
     // Hold baubles in place so each test controls the on-screen situation.
     e.waitLoopMax = 1_000_000;
-    const setBoard = (count: number) => {
+    const setBoard = (...positions: ChuteId[]) => {
       e.chutes = emptyChutes();
-      const positions: ChuteId[] = ["leftUp", "leftMid", "rightUp", "rightDown"];
-      for (let i = 0; i < count; i += 1) e.chutes[positions[i]!][i] = true;
+      for (const chute of positions) {
+        const slot = e.chutes[chute].findIndex((active) => !active);
+        e.chutes[chute][slot] = true;
+      }
     };
-    return { e, setBoard, peeks: () => peeks };
+    const delayState = () => {
+      const state = e as unknown as { santaPending: boolean; santaDelayTimer: number };
+      return { pending: state.santaPending, elapsed: state.santaDelayTimer };
+    };
+    return { e, setBoard, delayState, peeks: () => peeks };
   }
 
-  it("keeps Santa hidden after 15s while fewer than 3 baubles are active and fewer than 2 are broken", () => {
-    const { e, setBoard, peeks } = setup();
-    setBoard(2);
-    e.missCounter = 1;
+  it.each<{ positions: ChuteId[] }>([
+    { positions: [] },
+    { positions: ["leftUp"] },
+    { positions: ["leftUp", "leftDown"] },
+    { positions: ["rightUp"] },
+    { positions: ["rightUp", "rightDown"] },
+  ])("keeps Santa hidden with few baubles on one side ($positions), even with 2 broken baubles", ({ positions }) => {
+    const { e, setBoard, delayState, peeks } = setup();
+    setBoard(...positions);
+    e.missCounter = 2;
     e.update(15000);
     expect(e.santaVisible).toBe(false);
-    e.update(60000);
+    expect(delayState()).toEqual({ pending: false, elapsed: 0 });
+
+    e.update(10000);
     expect(e.santaVisible).toBe(false);
+    expect(delayState()).toEqual({ pending: false, elapsed: 0 });
     expect(peeks()).toBe(0);
   });
 
-  it("shows Santa for 5s when 3 baubles are active after the cooldown, then starts a new 15s cooldown", () => {
-    const { e, setBoard, peeks } = setup();
-    setBoard(3);
+  it("shows Santa 4s after 3 baubles trigger it, keeps him for 5s, then starts a new 15s cooldown", () => {
+    const { e, setBoard, delayState, peeks } = setup();
+    setBoard("leftUp", "leftUp", "leftDown");
     e.update(14999);
     expect(e.santaVisible).toBe(false);
-    expect(peeks()).toBe(0);
+    expect(delayState()).toEqual({ pending: false, elapsed: 0 });
 
-    setBoard(2);
     e.update(1);
     expect(e.santaVisible).toBe(false);
+    expect(delayState()).toEqual({ pending: true, elapsed: 0 });
+    expect(peeks()).toBe(0);
 
-    setBoard(3);
+    e.update(3999);
+    expect(e.santaVisible).toBe(false);
+    expect(peeks()).toBe(0);
     e.update(1);
     expect(e.santaVisible).toBe(true);
+    expect(delayState()).toEqual({ pending: false, elapsed: 0 });
     expect(peeks()).toBe(1);
 
     e.update(4999);
@@ -295,37 +314,69 @@ describe("EggEngine Santa schedule", () => {
 
     e.update(14999);
     expect(e.santaVisible).toBe(false);
-    expect(peeks()).toBe(1);
+    expect(delayState()).toEqual({ pending: false, elapsed: 0 });
     e.update(1);
+    expect(e.santaVisible).toBe(false);
+    expect(delayState()).toEqual({ pending: true, elapsed: 0 });
+    expect(peeks()).toBe(1);
+
+    e.update(4000);
     expect(e.santaVisible).toBe(true);
     expect(peeks()).toBe(2);
   });
 
-  it("does not rescue with 1.5 broken baubles and fewer than 3 active baubles", () => {
-    const { e, setBoard, peeks } = setup();
-    setBoard(1);
-    e.missCounter = 2;
-    e.halfMiss = true;
+  it("shows Santa 4s after baubles appear on opposite sides, even if the board is cleared meanwhile", () => {
+    const { e, setBoard, delayState, peeks } = setup();
+    setBoard();
     e.update(20000);
+    expect(delayState()).toEqual({ pending: false, elapsed: 0 });
+
+    setBoard("leftUp");
+    e.update(100);
+    expect(delayState()).toEqual({ pending: false, elapsed: 0 });
+
+    setBoard("leftUp", "rightDown");
+    e.update(1);
+    expect(e.santaVisible).toBe(false);
+    expect(delayState()).toEqual({ pending: true, elapsed: 0 });
+
+    setBoard();
+    e.update(3999);
+    expect(e.santaVisible).toBe(false);
+    expect(peeks()).toBe(0);
+    e.update(1);
+    expect(e.santaVisible).toBe(true);
+    expect(peeks()).toBe(1);
+  });
+
+  it("clears a pending Santa delay when a new game starts", () => {
+    const { e, setBoard, delayState, peeks } = setup();
+    setBoard("leftUp", "rightDown");
+    e.update(15000);
+    e.update(2000);
+    expect(delayState()).toEqual({ pending: true, elapsed: 2000 });
+
+    e.start("A");
+    e.waitLoopMax = 1_000_000;
+    expect(delayState()).toEqual({ pending: false, elapsed: 0 });
+    e.update(4000);
     expect(e.santaVisible).toBe(false);
     expect(peeks()).toBe(0);
   });
 
-  it.each([
-    { missCounter: 2, halfMiss: false, broken: 2 },
-    { missCounter: 3, halfMiss: true, broken: 2.5 },
-  ])("rescues after 15s with $broken broken baubles even with fewer than 3 active baubles", ({ missCounter, halfMiss }) => {
-    const { e, setBoard, peeks } = setup();
-    setBoard(0);
-    e.missCounter = missCounter;
-    e.halfMiss = halfMiss;
-    e.update(14999);
-    expect(e.santaVisible).toBe(false);
-    e.update(1);
+  it("freezes the pending Santa delay outside active play", () => {
+    const { e, setBoard, delayState, peeks } = setup();
+    setBoard("leftUp", "rightDown");
+    e.update(15000);
+    e.update(1000);
+    e.phase = "bonus";
+    e.update(3000);
+    expect(delayState()).toEqual({ pending: true, elapsed: 1000 });
+    expect(peeks()).toBe(0);
+    e.phase = "playing";
+    e.update(3000);
     expect(e.santaVisible).toBe(true);
     expect(peeks()).toBe(1);
-    e.update(5000);
-    expect(e.santaVisible).toBe(false);
   });
 });
 
@@ -442,11 +493,21 @@ describe("EggEngine negative dtMs safety", () => {
     g.debugSetSanta(false);
     g.update(15000);
     const armedElapsed = g.snapshot().playElapsedMs;
-    g.missCounter = 2;
+    g.chutes.leftUp[0] = true;
+    g.chutes.rightUp[0] = true;
     g.update(-5);
     g.update(0);
     expect(g.santaVisible).toBe(false);
     expect(g.snapshot().playElapsedMs).toBe(armedElapsed);
+    g.update(1);
+    expect(g.santaVisible).toBe(false);
+    const pendingElapsed = g.snapshot().playElapsedMs;
+    g.update(-5);
+    g.update(0);
+    expect(g.santaVisible).toBe(false);
+    expect(g.snapshot().playElapsedMs).toBe(pendingElapsed);
+    g.update(3999);
+    expect(g.santaVisible).toBe(false);
     g.update(1);
     expect(g.santaVisible).toBe(true);
     g.update(-5);

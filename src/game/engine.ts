@@ -33,6 +33,7 @@ export interface EngineOptions {
 const STEP_FRAME_MS = 18;
 const SANTA_VISIBLE_MS = 5000;
 const SANTA_HIDDEN_MS = 15000;
+const SANTA_TRIGGER_DELAY_MS = 4000;
 const MISS_PAUSE_MS = 1400;
 const GAMEOVER_PAUSE_MS = 5600;
 export const BONUS_SCENE_MS = 3800;
@@ -77,6 +78,8 @@ export class EggEngine {
   private stepAccum = 0;
   private pauseLeft = 0;
   private santaTimer = 0;
+  private santaPending = false;
+  private santaDelayTimer = 0;
   private playElapsedMs = 0;
   private catchFlashLeft = 0;
   private idleHenCounter = 0;
@@ -153,6 +156,8 @@ export class EggEngine {
     this.pauseLeft = 0;
     this.catchFlash = null;
     this.santaTimer = 0;
+    this.santaPending = false;
+    this.santaDelayTimer = 0;
     this.playElapsedMs = 0;
     this.santaVisible = false;
     this.bonusMilestone = 0;
@@ -186,8 +191,10 @@ export class EggEngine {
   }
 
   private canSantaAppear(): boolean {
-    const brokenBaubles = this.missCounter - (this.halfMiss ? 0.5 : 0);
-    return this.activeBaubleCount() >= 3 || brokenBaubles >= 2;
+    if (this.activeBaubleCount() >= 3) return true;
+    const hasLeft = CHUTES.some((chute) => chuteSide(chute) === "left" && this.chutes[chute].some(Boolean));
+    const hasRight = CHUTES.some((chute) => chuteSide(chute) === "right" && this.chutes[chute].some(Boolean));
+    return hasLeft && hasRight;
   }
 
   update(dtMs: number): void {
@@ -200,14 +207,24 @@ export class EggEngine {
         this.santaTimer += dtMs;
         if (this.santaTimer >= SANTA_VISIBLE_MS) {
           this.santaVisible = false;
+          this.santaPending = false;
+          this.santaDelayTimer = 0;
           this.santaTimer = Math.min(SANTA_HIDDEN_MS, this.santaTimer - SANTA_VISIBLE_MS);
+        }
+      } else if (this.santaPending) {
+        this.santaDelayTimer += dtMs;
+        if (this.santaDelayTimer >= SANTA_TRIGGER_DELAY_MS) {
+          this.santaPending = false;
+          this.santaDelayTimer = 0;
+          this.santaVisible = true;
+          this.santaTimer = 0;
+          this.events.onSantaPeek?.();
         }
       } else {
         this.santaTimer = Math.min(SANTA_HIDDEN_MS, this.santaTimer + dtMs);
         if (this.santaTimer >= SANTA_HIDDEN_MS && this.canSantaAppear()) {
-          this.santaVisible = true;
-          this.santaTimer = 0;
-          this.events.onSantaPeek?.();
+          this.santaPending = true;
+          this.santaDelayTimer = 0;
         }
       }
     }
@@ -230,6 +247,8 @@ export class EggEngine {
         if (this.phase === "gameover") {
           this.phase = "idle";
           this.game = null;
+          this.santaPending = false;
+          this.santaDelayTimer = 0;
           this.clearEggs();
           this.crushedSide = null;
         } else if (isGameOver(this.missCounter, this.halfMiss)) {
