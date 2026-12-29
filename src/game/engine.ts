@@ -150,7 +150,7 @@ export class EggEngine {
     this.crushedSide = null;
     this.computeMaxEggs();
     this.currentHen = this.randomHen();
-    this.waitLoopMax = game === "A" ? 28 : 18;
+    this.waitLoopMax = game === "A" ? 28 : 24;
     this.basket = "rightDown";
     this.stepAccum = 0;
     this.pauseLeft = 0;
