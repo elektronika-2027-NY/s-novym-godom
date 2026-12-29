@@ -599,6 +599,44 @@ describe("gap between consecutive spawns", () => {
       expect(g.spawnedEggCounter).toBe(3);
     });
 
+    it("does not spawn while another active chute has a bauble in the first position in Game " + game, () => {
+      const g = engine();
+      const internal = g as unknown as { maybeSpawn: () => void; lastSpawnTick: number };
+      g.start(game);
+      g.debugSetScore(550);
+      const pool = g.liveChutes();
+
+      for (const current of pool) {
+        for (const other of pool) {
+          if (other === current) continue;
+          g.chutes = emptyChutes();
+          g.currentHen = current;
+          g.chutes[other][0] = true;
+          g.spawnedEggCounter = 1;
+          internal.lastSpawnTick = 0;
+          g.eggTicks = 3;
+
+          expect(g.eggTicks - internal.lastSpawnTick).toBeGreaterThan(2);
+          expect(g.spawnedEggCounter).toBeLessThan(g.maxEggs);
+
+          favorableSpawn(g);
+          internal.maybeSpawn();
+          expect(g.chutes[current][0]).toBe(false);
+          expect(g.chutes[other][0]).toBe(true);
+          expect(g.spawnedEggCounter).toBe(1);
+          expect(internal.lastSpawnTick).toBe(0);
+
+          g.chutes[other][0] = false;
+          g.chutes[other][1] = true;
+          favorableSpawn(g);
+          internal.maybeSpawn();
+          expect(g.chutes[current][0]).toBe(true);
+          expect(g.spawnedEggCounter).toBe(2);
+          expect(internal.lastSpawnTick).toBe(g.eggTicks);
+        }
+      }
+    });
+
     it("spawns immediately when the screen becomes empty in Game " + game, () => {
       const g = engine();
       const internal = g as unknown as { lastSpawnTick: number };
@@ -720,6 +758,7 @@ describe("gap between consecutive spawns", () => {
             expect(g.eggTicks).toBe(tickBefore + 1);
             expect(g.dropsOnLastTick).toBeLessThanOrEqual(1);
             expect(tickSpawns.length).toBeLessThanOrEqual(1);
+            expect(g.liveChutes().filter((c) => g.chutes[c][0]).length).toBeLessThanOrEqual(1);
 
             const spawned = tickSpawns[0];
             if (spawned) {

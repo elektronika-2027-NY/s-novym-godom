@@ -360,9 +360,10 @@ export class EggEngine {
   }
 
   private maybeSpawn(): void {
-    if (!this.liveChutes().includes(this.currentHen)) return;
+    const pool = this.liveChutes();
+    if (!pool.includes(this.currentHen)) return;
+    if (pool.some((c) => this.chutes[c][0])) return;
     const eggs = this.chutes[this.currentHen];
-    if (eggs[0]) return;
     if (this.spawnedEggCounter >= this.maxEggs) return;
     if (this.spawnedEggCounter > 0 && this.eggTicks - this.lastSpawnTick <= SPAWN_GAP_TICKS) return;
     if (this.randomBit() || this.spawnedEggCounter === 0) {
