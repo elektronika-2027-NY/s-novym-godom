@@ -1,4 +1,4 @@
-const CACHE = "ny-egg-v54";
+const CACHE = "ny-egg-v55";
 const PRECACHE = [
   "./",
   "./index.html",

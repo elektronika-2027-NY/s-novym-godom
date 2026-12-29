@@ -32,8 +32,7 @@ export interface EngineOptions {
 
 const STEP_FRAME_MS = 18;
 const SANTA_VISIBLE_MS = 5000;
-const SANTA_HIDDEN_BY_MINUTE_MS = [20000, 15000, 10000] as const;
-const SANTA_MINUTE_MS = 60000;
+const SANTA_HIDDEN_MS = 15000;
 const MISS_PAUSE_MS = 1400;
 const GAMEOVER_PAUSE_MS = 5600;
 export const BONUS_SCENE_MS = 3800;
@@ -176,9 +175,19 @@ export class EggEngine {
     this.setBasket(stepCatcher(this.basket, side, dir));
   }
 
-  private santaHiddenIntervalMs(): number {
-    const minute = Math.floor(Math.max(0, this.playElapsedMs) / SANTA_MINUTE_MS) % SANTA_HIDDEN_BY_MINUTE_MS.length;
-    return SANTA_HIDDEN_BY_MINUTE_MS[minute] ?? SANTA_HIDDEN_BY_MINUTE_MS[0]!;
+  private activeBaubleCount(): number {
+    let count = 0;
+    for (const chute of CHUTES) {
+      for (const active of this.chutes[chute]) {
+        if (active) count += 1;
+      }
+    }
+    return count;
+  }
+
+  private canSantaAppear(): boolean {
+    const brokenBaubles = this.missCounter - (this.halfMiss ? 0.5 : 0);
+    return this.activeBaubleCount() >= 3 || brokenBaubles >= 2;
   }
 
   update(dtMs: number): void {
@@ -186,18 +195,18 @@ export class EggEngine {
     if (this.phase !== "idle" && this.phase !== "gameover") {
       this.playElapsedMs += dtMs;
     }
-    this.santaTimer += dtMs;
-    while (true) {
-      const threshold = this.santaVisible
-        ? SANTA_VISIBLE_MS
-        : this.santaHiddenIntervalMs();
-      if (!(threshold > 0) || this.santaTimer < threshold) break;
-      this.santaTimer -= threshold;
+    if (this.phase === "playing") {
       if (this.santaVisible) {
-        this.santaVisible = false;
+        this.santaTimer += dtMs;
+        if (this.santaTimer >= SANTA_VISIBLE_MS) {
+          this.santaVisible = false;
+          this.santaTimer = Math.min(SANTA_HIDDEN_MS, this.santaTimer - SANTA_VISIBLE_MS);
+        }
       } else {
-        this.santaVisible = true;
-        if (this.phase === "playing") {
+        this.santaTimer = Math.min(SANTA_HIDDEN_MS, this.santaTimer + dtMs);
+        if (this.santaTimer >= SANTA_HIDDEN_MS && this.canSantaAppear()) {
+          this.santaVisible = true;
+          this.santaTimer = 0;
           this.events.onSantaPeek?.();
         }
       }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EggEngine } from "./engine";
-import { chuteRow, isGameOver, missHalves, stepCatcher } from "./types";
+import { chuteRow, emptyChutes, isGameOver, missHalves, stepCatcher, type ChuteId } from "./types";
 
 function engine(): EggEngine {
   return new EggEngine({ rng: () => 0.1 });
@@ -244,66 +244,88 @@ describe("bonus mini-scenes", () => {
 });
 
 describe("EggEngine Santa schedule", () => {
-  it("cycles hidden intervals by minute: 20s -> 15s -> 10s -> 20s", () => {
+  function setup() {
     let peeks = 0;
     const e = new EggEngine({
       rng: () => 0.1,
       events: { onSantaPeek: () => { peeks += 1; } },
     });
-    e.start("A");
-    const stepPlaying = (ms: number) => {
-      e.phase = "playing";
-      e.missCounter = 0;
-      e.halfMiss = false;
-      e.update(ms);
+    e.start("B");
+    // Hold baubles in place so each test controls the on-screen situation.
+    e.waitLoopMax = 1_000_000;
+    const setBoard = (count: number) => {
+      e.chutes = emptyChutes();
+      const positions: ChuteId[] = ["leftUp", "leftMid", "rightUp", "rightDown"];
+      for (let i = 0; i < count; i += 1) e.chutes[positions[i]!][i] = true;
     };
+    return { e, setBoard, peeks: () => peeks };
+  }
 
+  it("keeps Santa hidden after 15s while fewer than 3 baubles are active and fewer than 2 are broken", () => {
+    const { e, setBoard, peeks } = setup();
+    setBoard(2);
+    e.missCounter = 1;
+    e.update(15000);
+    expect(e.santaVisible).toBe(false);
+    e.update(60000);
+    expect(e.santaVisible).toBe(false);
+    expect(peeks()).toBe(0);
+  });
+
+  it("shows Santa for 5s when 3 baubles are active after the cooldown, then starts a new 15s cooldown", () => {
+    const { e, setBoard, peeks } = setup();
+    setBoard(3);
+    e.update(14999);
+    expect(e.santaVisible).toBe(false);
+    expect(peeks()).toBe(0);
+
+    setBoard(2);
+    e.update(1);
     expect(e.santaVisible).toBe(false);
 
-    // Minute 1 (0..60s): hidden 20s
-    stepPlaying(19999);
-    expect(e.santaVisible).toBe(false);
-    stepPlaying(1); // 20s -> appears
+    setBoard(3);
+    e.update(1);
     expect(e.santaVisible).toBe(true);
-    expect(peeks).toBe(1);
-    stepPlaying(5000); // 25s -> hides
+    expect(peeks()).toBe(1);
+
+    e.update(4999);
+    expect(e.santaVisible).toBe(true);
+    e.update(1);
     expect(e.santaVisible).toBe(false);
 
-    // Still minute 1: 20s -> 45s appears, 50s hides
-    stepPlaying(20000);
-    expect(e.santaVisible).toBe(true);
-    stepPlaying(5000);
+    e.update(14999);
     expect(e.santaVisible).toBe(false);
+    expect(peeks()).toBe(1);
+    e.update(1);
+    expect(e.santaVisible).toBe(true);
+    expect(peeks()).toBe(2);
+  });
 
-    // Crosses into minute 2 (>= 60s): threshold becomes 15s
-    stepPlaying(14999); // 64.999s
+  it("does not rescue with 1.5 broken baubles and fewer than 3 active baubles", () => {
+    const { e, setBoard, peeks } = setup();
+    setBoard(1);
+    e.missCounter = 2;
+    e.halfMiss = true;
+    e.update(20000);
     expect(e.santaVisible).toBe(false);
-    stepPlaying(1); // 65s -> appears after 15s
-    expect(e.santaVisible).toBe(true);
+    expect(peeks()).toBe(0);
+  });
 
-    // Finish minute 2 -> reach 120s (minute 3: threshold 10s)
-    stepPlaying(5000); // 70s hides
-    stepPlaying(15000); // 85s appears
-    stepPlaying(5000); // 90s hides
-    stepPlaying(15000); // 105s appears
-    stepPlaying(5000); // 110s hides
-    stepPlaying(9999); // 119.999s (still minute 2, threshold 15s)
+  it.each([
+    { missCounter: 2, halfMiss: false, broken: 2 },
+    { missCounter: 3, halfMiss: true, broken: 2.5 },
+  ])("rescues after 15s with $broken broken baubles even with fewer than 3 active baubles", ({ missCounter, halfMiss }) => {
+    const { e, setBoard, peeks } = setup();
+    setBoard(0);
+    e.missCounter = missCounter;
+    e.halfMiss = halfMiss;
+    e.update(14999);
     expect(e.santaVisible).toBe(false);
-    stepPlaying(1); // 120s (minute 3, threshold 10s) -> appears!
+    e.update(1);
     expect(e.santaVisible).toBe(true);
-
-    // Advance across minute 3 (120..180s) -> minute 4 (>= 180s: cycles back to 20s)
-    for (let t = 120; t < 180; t += 15) {
-      stepPlaying(5000);
-      stepPlaying(10000);
-    }
-    // Last iteration hid at 170s; at 180s (minute 4) threshold is already back to 20s,
-    // so Santa stays hidden until 170s + 20s = 190s.
+    expect(peeks()).toBe(1);
+    e.update(5000);
     expect(e.santaVisible).toBe(false);
-    stepPlaying(9999); // 189.999s
-    expect(e.santaVisible).toBe(false);
-    stepPlaying(1); // 190s -> appears after 20s again
-    expect(e.santaVisible).toBe(true);
   });
 });
 
@@ -411,5 +433,26 @@ describe("EggEngine negative dtMs safety", () => {
     expect(g.snapshot().playElapsedMs).toBe(0);
     g.update(1000);
     expect(g.snapshot().playElapsedMs).toBe(1000);
+
+    // Negative and zero dt must not change Santa's armed or visible state either.
+    g.waitLoopMax = 1_000_000;
+    g.chutes = emptyChutes();
+    g.missCounter = 0;
+    g.halfMiss = false;
+    g.debugSetSanta(false);
+    g.update(15000);
+    const armedElapsed = g.snapshot().playElapsedMs;
+    g.missCounter = 2;
+    g.update(-5);
+    g.update(0);
+    expect(g.santaVisible).toBe(false);
+    expect(g.snapshot().playElapsedMs).toBe(armedElapsed);
+    g.update(1);
+    expect(g.santaVisible).toBe(true);
+    g.update(-5);
+    g.update(0);
+    expect(g.santaVisible).toBe(true);
+    g.update(5000);
+    expect(g.santaVisible).toBe(false);
   });
 });
