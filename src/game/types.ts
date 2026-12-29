@@ -74,8 +74,8 @@ export function stepCatcher(current: ChuteId, side: Side, dir: "up" | "down"): C
   return chuteAt(side, next);
 }
 
-export function activeChutes(game: GameKind | null, score: number): readonly ChuteId[] {
-  if (game === "B" || score >= 100) return CHUTES;
+export function activeChutes(game: GameKind | null, _score?: number): readonly ChuteId[] {
+  if (game === "B") return CHUTES;
   return GAME_A_STARTER_CHUTES;
 }
 

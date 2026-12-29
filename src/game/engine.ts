@@ -345,9 +345,9 @@ export class EggEngine {
   private shiftCurrentHen(): void {
     const eggs = this.chutes[this.currentHen];
     if (eggs[4]) {
-      if ((this.eggInDanger && this.eggInDanger !== this.currentHen) || (this.eggTicks - this.lastDropTick <= 1)) {
-        // Another bauble reached the drop point on this tick or the previous one:
-        // hold this one on the last branch slot to leave at least one gap tick.
+      if ((this.eggInDanger && this.eggInDanger !== this.currentHen) || (this.eggTicks - this.lastDropTick <= 2)) {
+        // Another bauble is at the drop point or reached it on one of the previous two ticks:
+        // hold this one on the last branch slot to leave at least two gap ticks.
         return;
       }
       this.eggInDanger = this.currentHen;
