@@ -39,6 +39,7 @@ const GAMEOVER_PAUSE_MS = 5600;
 export const BONUS_SCENE_MS = 3800;
 export const BONUS_SKIP_AFTER_MS = 1200;
 const BONUS_GRACE_MS = 700;
+const SPAWN_GAP_TICKS = 2;
 
 export class EggEngine {
   phase: Phase = "idle";
@@ -69,7 +70,7 @@ export class EggEngine {
   /** Baubles that reached the drop/catch point during the latest egg tick (invariant: <= 1). */
   dropsOnLastTick = 0;
   eggTicks = 0;
-  private lastDropTick = -10;
+  private lastSpawnTick = -10;
 
   private rng: () => number;
   private now: () => number;
@@ -164,7 +165,7 @@ export class EggEngine {
     this.bonusMilestone = 0;
     this.bonusElapsed = 0;
     this.dropsOnLastTick = 0;
-    this.lastDropTick = -10;
+    this.lastSpawnTick = -10;
   }
 
   setBasket(position: ChuteId): void {
@@ -345,13 +346,8 @@ export class EggEngine {
   private shiftCurrentHen(): void {
     const eggs = this.chutes[this.currentHen];
     if (eggs[4]) {
-      if ((this.eggInDanger && this.eggInDanger !== this.currentHen) || (this.eggTicks - this.lastDropTick <= 2)) {
-        // Another bauble is at the drop point or reached it on one of the previous two ticks:
-        // hold this one on the last branch slot to leave at least two gap ticks.
-        return;
-      }
+      if (this.eggInDanger && this.eggInDanger !== this.currentHen) return;
       this.eggInDanger = this.currentHen;
-      this.lastDropTick = this.eggTicks;
       this.dropsOnLastTick += 1;
     }
     if (eggs.some(Boolean)) {
@@ -368,9 +364,11 @@ export class EggEngine {
     const eggs = this.chutes[this.currentHen];
     if (eggs[0]) return;
     if (this.spawnedEggCounter >= this.maxEggs) return;
+    if (this.spawnedEggCounter > 0 && this.eggTicks - this.lastSpawnTick <= SPAWN_GAP_TICKS) return;
     if (this.randomBit() || this.spawnedEggCounter === 0) {
       eggs[0] = true;
       this.spawnedEggCounter += 1;
+      this.lastSpawnTick = this.eggTicks;
     }
   }
 
@@ -484,7 +482,7 @@ export class EggEngine {
 
   private clearEggs(): void {
     this.chutes = emptyChutes();
-    this.lastDropTick = -10;
+    this.lastSpawnTick = -10;
     this.eggInDanger = null;
     this.spawnedEggCounter = 0;
   }

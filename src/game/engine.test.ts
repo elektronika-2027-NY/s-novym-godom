@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EggEngine } from "./engine";
-import { CHUTES, activeChutes, chuteRow, emptyChutes, isGameOver, missHalves, nextChute, stepCatcher, type ChuteId } from "./types";
+import { CHUTES, activeChutes, chuteRow, emptyChutes, isGameOver, missHalves, stepCatcher, type ChuteId } from "./types";
 
 function engine(): EggEngine {
   return new EggEngine({ rng: () => 0.1 });
@@ -552,106 +552,153 @@ describe("EggEngine negative dtMs safety", () => {
   });
 });
 
-describe("gap between consecutive drops", () => {
+describe("gap between consecutive spawns", () => {
   const tick = (g: EggEngine) => {
     const before = g.eggTicks;
     g.update(18);
     expect(g.eggTicks).toBe(before + 1);
   };
 
-  const cases = [
-    { game: "A", score: 50, first: "leftMid", second: "leftDown" },
-    { game: "A", score: 50, first: "rightMid", second: "rightDown" },
-    { game: "A", score: 150, first: "leftMid", second: "leftDown" },
-    { game: "A", score: 150, first: "rightMid", second: "rightDown" },
-    { game: "A", score: 550, first: "leftDown", second: "rightMid" },
-    { game: "A", score: 550, first: "rightDown", second: "leftMid" },
-    { game: "B", score: 0, first: "leftUp", second: "leftMid" },
-    { game: "B", score: 550, first: "rightDown", second: "leftUp" },
-    { game: "B", score: 50, first: "leftUp", second: "leftMid" },
-    { game: "B", score: 50, first: "rightUp", second: "rightMid" },
-    { game: "B", score: 150, first: "leftMid", second: "leftDown" },
-    { game: "B", score: 150, first: "rightMid", second: "rightDown" },
-  ] as const;
-
-  for (const c of cases) {
-    for (const immediateCatch of [false, true]) {
-      it(`holds ${c.second} for two ticks after ${c.first} drops in Game ${c.game} at ${c.score} (${immediateCatch ? "immediate" : "delayed"} catch)`, () => {
-        const g = engine();
-        g.start(c.game);
-        g.debugSetScore(c.score);
-        g.waitLoopMax = 0;
-        expect(g.liveChutes()).toContain(c.first);
-        expect(nextChute(c.first, g.liveChutes())).toBe(c.second);
-        g.chutes = emptyChutes();
-        g.chutes[c.first][4] = true;
-        g.chutes[c.second][4] = true;
-        g.spawnedEggCounter = 2;
-        g.currentHen = c.first;
-        const elsewhere: ChuteId = c.first.startsWith("left") ? "rightDown" : "leftDown";
-        g.basket = immediateCatch ? c.first : elsewhere;
-
-        tick(g);
-        const n = g.eggTicks;
-        expect(g.dropsOnLastTick).toBe(1);
-        expect(g.chutes[c.first][4]).toBe(false);
-        if (!immediateCatch) {
-          expect(g.eggInDanger).toBe(c.first);
-          g.setBasket(c.first);
-        }
-        expect(g.score).toBe(c.score + 1);
-        expect(g.eggInDanger).toBeNull();
-
-        g.basket = elsewhere;
-        expect(g.currentHen).toBe(c.second);
-        for (const offset of [1, 2]) {
-          tick(g);
-          expect(g.eggTicks).toBe(n + offset);
-          expect(g.eggInDanger).toBeNull();
-          expect(g.dropsOnLastTick).toBe(0);
-          expect(g.chutes[c.second][4]).toBe(true);
-        }
-
-        // Put the waiting bauble next in turn to verify it drops on the earliest allowed tick.
-        g.currentHen = c.second;
-        tick(g);
-        expect(g.eggTicks).toBe(n + 3);
-        while (g.eggInDanger === null && g.eggTicks < n + 2 + g.liveChutes().length) {
-          tick(g);
-          if (g.eggInDanger === null) expect(g.chutes[c.second][4]).toBe(true);
-        }
-        expect(g.eggInDanger).toBe(c.second);
-        expect(g.eggTicks).toBe(n + 3);
-        expect(g.chutes[c.second][4]).toBe(false);
-        g.setBasket(c.second);
-        expect(g.score).toBe(c.score + 2);
-      });
-    }
-  }
+  // Force the deterministic spawn cycle to a state that always spawns if allowed.
+  const favorableSpawn = (g: EggEngine) => {
+    (g as unknown as { randomSeed: number }).randomSeed = 14;
+  };
 
   for (const game of ["A", "B"] as const) {
+    it("leaves at least two ticks between spawns while baubles remain in Game " + game, () => {
+      const g = engine();
+      g.start(game);
+      g.debugSetScore(550);
+      g.waitLoopMax = 0;
+
+      tick(g);
+      const n = g.eggTicks;
+      expect(g.spawnedEggCounter).toBe(1);
+
+      for (const offset of [1, 2]) {
+        favorableSpawn(g);
+        tick(g);
+        expect(g.eggTicks).toBe(n + offset);
+        expect(g.spawnedEggCounter).toBe(1);
+      }
+
+      favorableSpawn(g);
+      tick(g);
+      expect(g.eggTicks).toBe(n + 3);
+      expect(g.spawnedEggCounter).toBe(2);
+
+      for (const offset of [4, 5]) {
+        favorableSpawn(g);
+        tick(g);
+        expect(g.eggTicks).toBe(n + offset);
+        expect(g.spawnedEggCounter).toBe(2);
+      }
+      favorableSpawn(g);
+      tick(g);
+      expect(g.eggTicks).toBe(n + 6);
+      expect(g.spawnedEggCounter).toBe(3);
+    });
+
+    it("spawns immediately when the screen becomes empty in Game " + game, () => {
+      const g = engine();
+      const internal = g as unknown as { lastSpawnTick: number };
+      g.start(game);
+      g.debugSetScore(550);
+      g.waitLoopMax = 0;
+      const [first, second] = g.liveChutes() as [ChuteId, ChuteId];
+
+      tick(g);
+      const n = g.eggTicks;
+      expect(g.spawnedEggCounter).toBe(1);
+      expect(g.chutes[first][0]).toBe(true);
+
+      // Move the only bauble to the end of its chute and catch it on the next tick.
+      g.chutes[first][0] = false;
+      g.chutes[first][4] = true;
+      g.currentHen = first;
+      g.basket = first;
+      favorableSpawn(g);
+      tick(g);
+      expect(g.spawnedEggCounter).toBe(0);
+
+      g.currentHen = second;
+      tick(g);
+      expect(g.eggTicks).toBe(n + 2);
+      expect(g.spawnedEggCounter).toBe(1);
+      expect(g.chutes[second][0]).toBe(true);
+      expect(internal.lastSpawnTick).toBe(g.eggTicks);
+
+      // A miss clears the screen and the spawn timer.
+      g.debugForceMiss(first);
+      expect(g.spawnedEggCounter).toBe(0);
+      expect(internal.lastSpawnTick).toBe(-10);
+      g.update(1400);
+      expect(g.phase).toBe("playing");
+      g.waitLoopMax = 0;
+      tick(g);
+      expect(g.spawnedEggCounter).toBe(1);
+
+      g.start(game);
+      expect(internal.lastSpawnTick).toBe(-10);
+      g.waitLoopMax = 0;
+      tick(g);
+      expect(g.spawnedEggCounter).toBe(1);
+    });
+
+    it("allows a bauble to drop on the next chute's turn without a drop cooldown in Game " + game, () => {
+      const g = engine();
+      g.start(game);
+      g.debugSetScore(50);
+      g.waitLoopMax = 0;
+      const [first, second] = g.liveChutes() as [ChuteId, ChuteId];
+      g.chutes[first][4] = true;
+      g.chutes[second][4] = true;
+      g.spawnedEggCounter = 2;
+      g.currentHen = first;
+      g.basket = first;
+      tick(g);
+      expect(g.score).toBe(51);
+      expect(g.chutes[second][4]).toBe(true);
+
+      g.currentHen = second;
+      g.basket = first;
+      tick(g);
+      expect(g.dropsOnLastTick).toBe(1);
+      expect(g.eggInDanger).toBe(second);
+      expect(g.chutes[second][4]).toBe(false);
+    });
+
     for (const maxSpeed of [false, true]) {
-      it(`leaves at least two ticks between all drops in Game ${game}${maxSpeed ? " at maximum speed and high scores" : " across all levels"}`, () => {
+      it("spaces spawns and never drops two baubles on one tick in Game " + game + (maxSpeed ? " at maximum speed and high scores" : " across all levels"), () => {
         for (const seed of [1, 2, 3]) {
-          const tickDrops: ChuteId[] = [];
+          const tickSpawns: { chute: ChuteId; existing: number }[] = [];
           let catches = 0;
           const g: EggEngine = new EggEngine({
             rng: seededRng(seed * 7919),
             events: {
-              onChuteTick: (chute) => {
-                if (g.eggInDanger === chute) tickDrops.push(chute);
-              },
               onCatch: () => { catches += 1; },
             },
           });
           g.start(game);
 
-          let previousDrop: number | null = null;
+          const internals = g as unknown as { maybeSpawn: () => void; lastSpawnTick: number };
+          const originalSpawn = internals.maybeSpawn.bind(g);
+          internals.maybeSpawn = () => {
+            const existing = g.spawnedEggCounter;
+            originalSpawn();
+            if (g.spawnedEggCounter > existing) {
+              tickSpawns.push({ chute: g.currentHen, existing });
+              expect(internals.lastSpawnTick).toBe(g.eggTicks);
+            }
+          };
+
+          let previousSpawn: number | null = null;
+          let spawns = 0;
           let drops = 0;
-          let fourChuteDrops = 0;
-          let sixChuteDrops = 0;
-          let highScoreDrops = 0;
-          let minimumGapDrops = 0;
+          let spacedSpawns = 0;
+          let emptySpawns = 0;
+          let minimumGapSpawns = 0;
+          let highScoreSpawns = 0;
 
           for (let step = 0; step < 6000; step += 1) {
             if (g.phase === "bonus") g.update(4000);
@@ -661,59 +708,55 @@ describe("gap between consecutive drops", () => {
               g.debugSetScore(highScores[Math.floor(step / 100) % highScores.length]!);
               g.waitLoopMax = 6;
             }
-            expect(g.liveChutes()).toEqual(
-              game === "A" ? ["leftMid", "leftDown", "rightMid", "rightDown"] : CHUTES,
-            );
+            expect(g.liveChutes().length).toBe(game === "A" ? 4 : 6);
 
-            const chuteBefore = g.currentHen;
-            const atEdge = g.chutes[chuteBefore][4];
             const scoreBefore = g.score;
-            const chuteCount = g.liveChutes().length;
-            tickDrops.length = 0;
+            const countBefore = g.spawnedEggCounter;
+            const tickBefore = g.eggTicks;
+            tickSpawns.length = 0;
             g.basket = CHUTES[step % CHUTES.length]!;
 
-            const tickBefore = g.eggTicks;
             g.update((g.waitLoopMax + 1) * 18);
             expect(g.eggTicks).toBe(tickBefore + 1);
+            expect(g.dropsOnLastTick).toBeLessThanOrEqual(1);
+            expect(tickSpawns.length).toBeLessThanOrEqual(1);
 
-            expect(tickDrops.length).toBeLessThanOrEqual(1);
-            expect(g.dropsOnLastTick).toBe(tickDrops.length);
-            const dropped = tickDrops[0];
-            if (dropped !== undefined) {
-              drops += 1;
-              if (previousDrop !== null) {
-                const gap = g.eggTicks - previousDrop;
+            const spawned = tickSpawns[0];
+            if (spawned) {
+              spawns += 1;
+              expect(g.chutes[spawned.chute][0]).toBe(true);
+              expect(g.liveChutes()).toContain(spawned.chute);
+              if (spawned.existing > 0) {
+                spacedSpawns += 1;
+                expect(previousSpawn).not.toBeNull();
+                const gap = g.eggTicks - previousSpawn!;
                 expect(gap).toBeGreaterThanOrEqual(3);
-                if (gap === 3) minimumGapDrops += 1;
+                if (gap === 3) minimumGapSpawns += 1;
+              } else {
+                emptySpawns += 1;
               }
-              previousDrop = g.eggTicks;
-              if (chuteCount === 4) fourChuteDrops += 1;
-              else sixChuteDrops += 1;
-              if (scoreBefore >= 150) highScoreDrops += 1;
-              expect(g.liveChutes()).toContain(dropped);
-              if (g.eggInDanger) g.setBasket(g.eggInDanger);
-              expect(g.eggInDanger).toBeNull();
-            } else if (previousDrop !== null && g.eggTicks - previousDrop >= 1 && g.eggTicks - previousDrop <= 2 && atEdge) {
-              expect(g.chutes[chuteBefore][4]).toBe(true);
+              if (scoreBefore >= 150) highScoreSpawns += 1;
+              previousSpawn = g.eggTicks;
             }
+
+            drops += g.dropsOnLastTick;
+            if (g.eggInDanger) g.setBasket(g.eggInDanger);
+            expect(g.eggInDanger).toBeNull();
             expect(g.phase === "miss" || g.phase === "gameover").toBe(false);
+            expect(g.spawnedEggCounter).toBe(countBefore + tickSpawns.length - g.dropsOnLastTick);
+            expect(catches).toBe(drops);
+            expect(g.eggTicks - (previousSpawn ?? 0)).toBeLessThan(100);
             if (game === "A") {
               expect(g.chutes.leftUp.some(Boolean)).toBe(false);
               expect(g.chutes.rightUp.some(Boolean)).toBe(false);
             }
-            expect(catches).toBe(drops);
-            expect(g.eggTicks - (previousDrop ?? 0)).toBeLessThan(100);
           }
           expect(drops).toBeGreaterThan(500);
-          expect(minimumGapDrops).toBeGreaterThan(0);
-          if (game === "A") {
-            expect(fourChuteDrops).toBe(drops);
-            expect(sixChuteDrops).toBe(0);
-          } else {
-            expect(sixChuteDrops).toBe(drops);
-            expect(fourChuteDrops).toBe(0);
-          }
-          expect(highScoreDrops).toBeGreaterThan(300);
+          expect(spawns).toBeGreaterThan(500);
+          expect(spacedSpawns).toBeGreaterThan(0);
+          expect(emptySpawns).toBeGreaterThan(0);
+          expect(minimumGapSpawns).toBeGreaterThan(0);
+          expect(highScoreSpawns).toBeGreaterThan(0);
         }
       });
     }
