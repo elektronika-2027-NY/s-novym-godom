@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EggEngine } from "./engine";
+import { BONUS_SCENE_MS, BONUS_SKIP_AFTER_MS, EggEngine } from "./engine";
 import { CHUTES, activeChutes, chuteRow, emptyChutes, isGameOver, missHalves, stepCatcher, type ChuteId } from "./types";
 
 function engine(): EggEngine {
@@ -323,7 +323,7 @@ describe("bonus mini-scenes", () => {
     expect(game.score).toBe(100);
   });
 
-  it("ends automatically after about 3.8 s", () => {
+  it("ends automatically after about 4.5 s", () => {
     const game = engine();
     game.start("A");
     game.debugSetScore(999);
@@ -331,7 +331,7 @@ describe("bonus mini-scenes", () => {
     game.basket = "leftUp";
     game.setBasket("rightMid");
     expect(game.bonusMilestone).toBe(1000);
-    game.update(3700);
+    game.update(4400);
     expect(game.phase).toBe("bonus");
     game.update(200);
     expect(game.phase).toBe("playing");
@@ -886,7 +886,7 @@ describe("spawning and first-position guard", () => {
           let parallelSpawns = 0;
 
           for (let step = 0; step < 6000; step += 1) {
-            if (g.phase === "bonus") g.update(4000);
+            if (g.phase === "bonus") g.update(BONUS_SCENE_MS + 100);
             expect(g.phase).toBe("playing");
             if (maxSpeed) {
               const highScores = [150, 180, 280, 550];
@@ -1041,7 +1041,7 @@ describe("even chute tick sound", () => {
         const { g, tick } = setup(game, seed * 7919);
         g.debugSetScore(550);
         for (let step = 0; step < 400; step += 1) {
-          if (g.phase === "bonus") g.update(4000);
+          if (g.phase === "bonus") g.update(BONUS_SCENE_MS + 100);
           expect(g.phase).toBe("playing");
           const before = g.snapshot();
           const heard = tick();
@@ -1063,4 +1063,31 @@ describe("even chute tick sound", () => {
       expect(moveTicks).toBeGreaterThan(0);
     });
   }
+});
+
+describe("bonus milestone events", () => {
+  function catchOne(game: EggEngine): void {
+    const target = game.eggInDanger ?? "leftDown";
+    game.basket = target === "leftDown" ? "rightUp" : "leftDown";
+    game.setBasket(target);
+  }
+
+  it("passes the milestone score (100, 200, ... 1000) to onHundred", () => {
+    const seen: number[] = [];
+    const game = new EggEngine({ rng: () => 0.1, events: { onHundred: (m) => seen.push(m) } });
+    game.start("A");
+    for (const hundred of [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000]) {
+      game.debugSetScore(hundred - 1);
+      game.eggInDanger = "leftDown";
+      catchOne(game);
+      expect(game.score).toBe(hundred);
+      if (game.phase === "bonus") game.update(BONUS_SCENE_MS + 10);
+    }
+    expect(seen).toEqual([100, 200, 300, 400, 500, 600, 700, 800, 900, 1000]);
+  });
+
+  it("keeps the bonus scene on screen for 4.5 s", () => {
+    expect(BONUS_SCENE_MS).toBe(4500);
+    expect(BONUS_SKIP_AFTER_MS).toBe(1200);
+  });
 });

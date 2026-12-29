@@ -108,7 +108,7 @@ const engine = new EggEngine({
     },
     onMissStart: () => audio.baubleBreak(),
     onSantaPeek: () => audio.santaAppear(),
-    onHundred: () => audio.bonusJingle(),
+    onHundred: (milestone) => audio.hundredFanfare(milestone),
     onBonusClear: () => audio.bonusChime(),
     onHalfHeal: () => audio.healBauble(),
     onGameOver: () => {
@@ -293,7 +293,7 @@ function goToChute(chute: ChuteId): void {
 /** During a bonus mini-scene any control tap/key continues the game (after ~1.2 s). */
 function consumeBonusInput(): boolean {
   if (!engine.bonusActive) return false;
-  engine.skipBonus();
+  if (engine.skipBonus()) audio.stopBonusJingle();
   return true;
 }
 
@@ -302,6 +302,7 @@ const volumeLabel = document.querySelector<HTMLSpanElement>("#volume-label")!;
 
 function setUserPaused(paused: boolean): void {
   userPaused = paused;
+  if (paused) audio.stopBonusJingle();
   pauseButton.classList.toggle("is-paused", paused);
   pauseButton.setAttribute("aria-pressed", String(paused));
   const tr = STRINGS[currentLang];

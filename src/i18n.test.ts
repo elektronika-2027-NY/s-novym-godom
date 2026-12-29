@@ -15,4 +15,13 @@ describe("i18n", () => {
     expect(STRINGS.ru.tracks).toHaveLength(4);
     expect(STRINGS.en.tracks).toHaveLength(4);
   });
+
+  it("has 9 distinct bonus cartoon titles in RU and EN", () => {
+    expect(STRINGS.ru.bonusThemes).toHaveLength(9);
+    expect(STRINGS.en.bonusThemes).toHaveLength(9);
+    expect(new Set(STRINGS.ru.bonusThemes).size).toBe(9);
+    expect(new Set(STRINGS.en.bonusThemes).size).toBe(9);
+    expect(STRINGS.ru.bonusThemes[0]).toBe("ШАМПАНСКОЕ В ПОТОЛОК!");
+    expect(STRINGS.en.bonusThemes[8]).toBe("MIDNIGHT FIREWORKS!");
+  });
 });

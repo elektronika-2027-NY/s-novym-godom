@@ -9,6 +9,157 @@ const CHUTE_FREQ: Record<ChuteId, number> = {
   rightDown: 523,
 };
 
+// ---------------------------------------------------------------------------
+// 8-bit bonus chiptunes (NES/Dendy style): square lead + triangle bass + noise drums.
+// Notes are written as "C5:2" (pitch : length in 16th notes), "." is a rest,
+// "C5~:2" slides into the next note.
+// ---------------------------------------------------------------------------
+
+interface ChipSong {
+  name: string;
+  bpm: number;
+  lead: string;
+  bass: string;
+  drums: string;
+  /** Optional second square voice (harmony / arpeggios). */
+  arp?: string;
+}
+
+const NOTE_SEMITONE: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+
+function noteFreq(name: string): number {
+  const m = /^([A-G])([#b]?)(-?\d)$/.exec(name);
+  if (!m) return 0;
+  let semi = NOTE_SEMITONE[m[1]!]!;
+  if (m[2] === "#") semi += 1;
+  if (m[2] === "b") semi -= 1;
+  const midi = (Number(m[3]) + 1) * 12 + semi;
+  return 440 * Math.pow(2, (midi - 69) / 12);
+}
+
+interface ChipNote {
+  freq: number;
+  len: number;
+  slide: boolean;
+}
+
+function parseNotes(src: string): ChipNote[] {
+  return src
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((tok) => {
+      const [pitchRaw, lenRaw] = tok.split(":");
+      const pitch = pitchRaw ?? ".";
+      const slide = pitch.endsWith("~");
+      const name = slide ? pitch.slice(0, -1) : pitch;
+      return { freq: name === "." ? 0 : noteFreq(name), len: Number(lenRaw ?? "1") || 1, slide };
+    });
+}
+
+function notesSixteenths(src: string): number {
+  return parseNotes(src).reduce((sum, n) => sum + n.len, 0);
+}
+
+/** Duration of a bonus chiptune in seconds. */
+export function chipSongDuration(song: ChipSong): number {
+  return (notesSixteenths(song.lead) * 60) / song.bpm / 4;
+}
+
+export const BONUS_CHIP_SONGS: readonly ChipSong[] = [
+  // 100 — champagne: bubbly pop with a rising cork run
+  {
+    name: "champagne",
+    bpm: 150,
+    lead: "G4:1 B4:1 D5:1 G5:1 B5:2 G5:2 A5:2 G5:2 D6:3 .:1 C6:1 B5:1 A5:1 G5:1 A5:2 B5:2 G5:2 A5:2 B5:2 C6:2 D6:2 B5:2 G5:6",
+    bass: "G2:2 G3:2 G2:2 G3:2 C3:2 C4:2 D3:2 D4:2 G2:2 G3:2 C3:2 D3:2 G2:2 D3:2 G2:2 G3:2 G2:4",
+    arp: ".:16 D6:1 .:1 G6:1 .:1 B6:1 .:11",
+    drums: "k.h.s.h.k.h.s.hhk.h.s.h.k.h.s.h.k.h.shhk.h.s.h.K...",
+  },
+  // 200 — horovod: lilting folk dance
+  {
+    name: "horovod",
+    bpm: 176,
+    lead: "A4:2 C5:1 E5:2 E5:1 D5:2 C5:1 B4:3 A4:2 C5:1 E5:2 A5:1 G5:2 E5:1 D5:3 F5:2 A5:1 C6:3 E5:2 G5:1 B5:3 A5:2 B5:1 C6:3 A5:6",
+    bass: "A2:3 E3:3 A2:3 E3:3 F2:3 C3:3 E2:3 B2:3 A2:3 E3:3 A2:3 E3:3 A2:4",
+    drums: "k..h..k..s..k..h..s..h..k..h..k..s..K..S..",
+  },
+  // 300 — snowball fight: cheeky staccato with a slide
+  {
+    name: "snowfight",
+    bpm: 160,
+    lead: "C5:1 .:1 C5:1 E5:1 G5:2 E5:1 .:1 G5:1 .:1 C6:2 G5:2 E5~:2 G5:2 C6:1 .:1 B5:1 .:1 A5:2 G5:2 F5:1 E5:1 D5:1 E5:1 G5:2 .:2 C6:2 B5:2 C6:6",
+    bass: "C3:2 G2:2 C3:2 G2:2 G2:2 D3:2 G2:2 D3:2 A2:2 E3:2 F2:2 C3:2 C3:2 G2:2 G2:2 B2:2 C3:2 G2:2 C3:4",
+    drums: "k.h.s.h.k.hhS.h.k.h.s.h.k.h.s.hhk.h.s.h.k.khs.h.K...S...",
+  },
+  // 400 — turbo sleigh: fast galloping ride
+  {
+    name: "turbo",
+    bpm: 172,
+    lead: "E5:1 E5:1 G5:1 E5:1 B5:2 A5:1 G5:1 E5:2 G5:1 A5:1 B5:2 D6:2 D5:1 D5:1 F#5:1 D5:1 A5:2 G5:1 F#5:1 E5:2 G5:2 B5:2 E6:2 D6:2 B5:2 A5:2 G5:2 B5:6",
+    bass: "E2:1 E3:1 E2:1 E3:1 E2:1 E3:1 E2:1 E3:1 E2:1 E3:1 E2:1 E3:1 E2:1 E3:1 E2:1 E3:1 D2:1 D3:1 D2:1 D3:1 D2:1 D3:1 D2:1 D3:1 E2:1 E3:1 E2:1 E3:1 G2:1 G3:1 A2:1 A3:1 B2:1 B3:1 B2:1 B3:1 E2:2 B2:2 E2:4",
+    drums: "k.hks.hkk.hks.hhk.hks.hkk.hks.hkk.hks.hkk.kks.hhK...S...",
+  },
+  // 500 — disco: four-on-the-floor funk
+  {
+    name: "disco",
+    bpm: 144,
+    lead: "A4:1 .:1 A4:1 C5:1 E5:2 D5:1 C5:1 A4:2 C5:2 E5:2 G5:2 D5:1 .:1 D5:1 F5:1 A5:2 G5:1 F5:1 G5:1 A5:1 G5:1 E5:1 D5:2 E5:2 A4:2 C5:2 A4:4",
+    bass: "A2:1 A3:1 A2:1 A3:1 A2:1 A3:1 A2:1 A3:1 A2:1 A3:1 A2:1 A3:1 D2:1 D3:1 D2:1 D3:1 D2:1 D3:1 D2:1 D3:1 C3:1 C4:1 E2:1 E3:1 A2:1 A3:1 E2:1 E3:1 A2:4",
+    arp: ".:2 E5:1 .:1 .:2 E5:1 .:1 .:2 G5:1 .:1 .:2 G5:1 .:1 .:2 F5:1 .:1 .:2 A5:1 .:1 .:2 G5:1 .:1 .:2 E5:1 .:5",
+    drums: "k.h.k.shk.h.k.shk.h.k.shk.h.k.shk.hhk.sSK...",
+  },
+  // 600 — gift avalanche: tumbling runs that bounce back up
+  {
+    name: "avalanche",
+    bpm: 156,
+    lead: "G5:1 F5:1 E5:1 D5:1 C5:1 B4:1 A4:1 G4:1 C5:2 E5:2 G5:2 C6:2 B5:1 A5:1 G5:1 F5:1 E5:1 D5:1 C5:1 B4:1 C6:2 B5:1 C6:1 D6:2 E6:2 C6:2 G5:2 C6:6",
+    bass: "C3:2 G2:2 C3:2 G2:2 C3:2 G2:2 E3:2 G3:2 G2:2 D3:2 G2:2 D3:2 A2:2 F2:2 G2:2 B2:2 C3:2 G2:2 C3:4",
+    drums: "k.h.s.h.k.h.s.hhk.h.s.h.k.k.s.h.k.h.s.s.k.h.shhK...S...",
+  },
+  // 700 — snowman rock band: driving rock riff
+  {
+    name: "rock",
+    bpm: 180,
+    lead: "E4:2 E4:1 G4:1 A4:2 A#4:1 A4:1 G4:2 E4:2 D5:2 B4:2 E4:2 E4:1 G4:1 A4:2 C5:1 B4:1 A4:2 G4:2 E4:2 G4:2 B4:2 D5:2 E5:2 D5:2 B4:2 G4:2 E5:6",
+    bass: "E2:2 E2:2 E2:2 E2:2 E2:2 E2:2 D3:2 B2:2 E2:2 E2:2 E2:2 E2:2 E2:2 E2:2 G2:2 A2:2 E2:2 G2:2 A2:2 B2:2 E2:2 B2:2 E2:4",
+    arp: "E5:4 .:4 B4:4 .:4 E5:4 .:4 B4:4 .:4 E5:4 .:4 E5:6",
+    drums: "k.h.S.h.k.k.S.h.k.h.S.h.k.k.S.hhk.h.S.h.k.k.S.S.K...S...",
+  },
+  // 800 — rocket: rising launch with a slide
+  {
+    name: "rocket",
+    bpm: 164,
+    lead: "D4:1 E4:1 F#4:1 G4:1 A4:1 B4:1 C#5:1 D5:1 E5:2 D5:1 E5:1 F#5:2 A5:2 D5~:4 D5:1 E5:1 F#5:1 G5:1 A5:1 B5:1 C#6:1 D6:1 E6:2 D6:2 A5:2 B5:2 A5:2 F#5:2 D6:6",
+    bass: "D2:2 D2:2 D2:2 D2:2 D2:2 D2:2 A2:2 A2:2 D2:2 D2:2 D2:2 D2:2 G2:2 A2:2 D2:2 A2:2 D3:2 A2:2 D2:4",
+    drums: "h.h.h.h.s.s.s.sSk.h.s.h.k.h.s.hhk.k.s.h.k.h.s.h.K...S...",
+  },
+  // 900 — midnight chimes and salute fanfare
+  {
+    name: "midnight",
+    bpm: 150,
+    lead: "E5:2 C5:2 D5:2 G4:2 E5:2 C5:2 D5:2 G4:2 C5:1 E5:1 G5:1 C6:1 G5:2 E5:2 A5:1 B5:1 C6:1 D6:1 E6:2 D6:2 G5:2 B5:2 C6:6",
+    bass: "C3:4 G2:4 C3:4 G2:4 C3:2 G2:2 C3:2 G2:2 F2:2 G2:2 G2:2 G2:2 C3:2 G2:2 C3:4",
+    drums: "k...s...k...s...k.h.s.h.k.h.s.h.k.k.s.s.K...",
+  },
+  // finale (1000) — legendary carnival medley
+  {
+    name: "legendary",
+    bpm: 180,
+    lead: "C5:1 C5:1 G5:1 G5:1 A5:1 A5:1 G5:2 F5:1 F5:1 E5:1 E5:1 D5:1 D5:1 C5:2 G5:2 F5:2 E5:2 D5:2 C5:2 E5:2 G5:2 C6:2 A5:2 F5:2 G5:2 E5:2 D5:2 B4:2 C5:6",
+    bass: "C3:2 G2:2 C3:2 G2:2 F2:2 C3:2 F2:2 C3:2 G2:2 D3:2 G2:2 B2:2 C3:2 G2:2 C3:2 E3:2 F2:2 C3:2 G2:2 B2:2 C3:2 G2:2 C3:4",
+    arp: ".:16 E6:1 G6:1 C7:1 G6:1 E6:1 G6:1 C7:2 .:8",
+    drums: "k.h.s.h.k.h.s.h.k.h.s.h.k.h.s.hhk.h.s.h.k.k.s.s.k.h.s.hhK...S...",
+  },
+];
+
+/** Song index for a milestone: 0..8 for 100..900 (cycling), 9 for every 1000. */
+export function bonusSongIndex(milestone: number): number {
+  if (milestone > 0 && milestone % 1000 === 0) return BONUS_CHIP_SONGS.length - 1;
+  const n = BONUS_CHIP_SONGS.length - 1;
+  return (((Math.floor(milestone / 100) - 1) % n) + n) % n;
+}
+
 const MUSIC_VOLUME = 0.4;
 
 export const MUSIC_TRACKS = [
@@ -64,6 +215,11 @@ export class PiezoAudio {
   private duckTimer: number | null = null;
   private ducked = false;
   private finaleEl: HTMLAudioElement | null = null;
+  private noiseBuffer: AudioBuffer | null = null;
+  private bonusBus: GainNode | null = null;
+  private bonusNodes: AudioScheduledSourceNode[] = [];
+  private bonusTimer: number | null = null;
+  private bonusDucked = false;
 
   private playSfx(src: string, volume = 0.9): HTMLAudioElement | null {
     if (!this.sfxEnabled || this.held) return null;
@@ -116,6 +272,7 @@ export class PiezoAudio {
 
   /** Stop the finale and any pending BGM resume (new game started or sound muted). */
   cancelFinale(): void {
+    this.stopBonusJingle();
     if (this.duckTimer !== null) {
       window.clearTimeout(this.duckTimer);
       this.duckTimer = null;
@@ -189,6 +346,7 @@ export class PiezoAudio {
     if (!this.sfxEnabled) {
       // Effects off: stop any playing effect and the finale, and lift its BGM ducking.
       this.cancelFinale();
+      this.stopBonusJingle();
       for (const el of this.sfx.values()) el.pause();
     }
     this.applyOutput();
@@ -219,6 +377,7 @@ export class PiezoAudio {
 
   pausePlayback(): void {
     this.held = true;
+    this.stopBonusJingle();
     this.applyOutput();
     if (this.musicEl) this.musicEl.pause();
     for (const el of this.sfx.values()) el.pause();
@@ -241,11 +400,11 @@ export class PiezoAudio {
   private applyOutput(fadeSeconds = 0.03): void {
     const audible = this.musicEnabled && !this.held;
     if (this.musicGain && this.ctx && this.ctx.state === "running") {
-      this.musicGain.gain.setTargetAtTime(audible ? (this.ducked ? 0 : this.effectiveMusicVolume()) : 0, this.ctx.currentTime, fadeSeconds);
+      this.musicGain.gain.setTargetAtTime(audible ? ((this.ducked || this.bonusDucked) ? 0 : this.effectiveMusicVolume()) : 0, this.ctx.currentTime, fadeSeconds);
     }
     if (this.musicEl) {
       this.musicEl.muted = !audible;
-      this.musicEl.volume = audible ? (this.ducked ? 0 : this.effectiveMusicVolume()) : 0;
+      this.musicEl.volume = audible ? ((this.ducked || this.bonusDucked) ? 0 : this.effectiveMusicVolume()) : 0;
       if (audible && this.musicStarted) void this.musicEl.play().catch(() => undefined);
       if (!audible) this.musicEl.pause();
     }
@@ -293,11 +452,205 @@ export class PiezoAudio {
     this.beep(1318, 0.1, 0.06, "square", 0.08);
   }
 
-  hundredFanfare(): void {
-    this.melody([659, 784, 988], 0.09, 0.08);
+  /**
+   * Plays the 8-bit bonus chiptune for a hundred-point milestone
+   * (own song for 100..900, cycling afterwards; legendary medley on every 1000).
+   */
+  hundredFanfare(milestone = 100): void {
+    this.stopBonusJingle();
+    if (!this.sfxEnabled || this.held) return;
+    const song = BONUS_CHIP_SONGS[bonusSongIndex(milestone)] ?? BONUS_CHIP_SONGS[0]!;
+    const ctx = this.ensure();
+    const bus = ctx.createGain();
+    bus.gain.value = 1;
+    bus.connect(ctx.destination);
+    this.bonusBus = bus;
+    const t0 = ctx.currentTime + 0.03;
+    const step = 60 / song.bpm / 4;
+    const duration = chipSongDuration(song);
+
+    this.scheduleChipVoice(ctx, bus, song.lead, t0, step, "square", 0.085, 0.82);
+    this.scheduleChipVoice(ctx, bus, song.bass, t0, step, "triangle", 0.2, 0.9);
+    if (song.arp) this.scheduleChipVoice(ctx, bus, song.arp, t0, step, "square", 0.035, 0.5);
+    this.scheduleChipDrums(ctx, bus, song.drums, t0, step);
+
+    // Duck the background music for the whole jingle.
+    this.bonusDucked = true;
+    this.applyOutput(0.05);
+    const waitMs = Math.ceil((0.03 + duration + 0.15) * 1000);
+    this.bonusTimer = window.setTimeout(() => {
+      this.bonusTimer = null;
+      this.releaseBonusNodes();
+      this.restoreBonusDuck();
+    }, waitMs);
+  }
+
+  /** Immediately silences the bonus chiptune (skip, mute, pause, new game) and restores the music. */
+  stopBonusJingle(): void {
+    if (this.bonusTimer !== null) {
+      window.clearTimeout(this.bonusTimer);
+      this.bonusTimer = null;
+    }
+    if (this.bonusBus && this.ctx) {
+      const now = this.ctx.currentTime;
+      try {
+        this.bonusBus.gain.cancelScheduledValues(now);
+        this.bonusBus.gain.setTargetAtTime(0, now, 0.012);
+      } catch {
+        // Ignore param errors.
+      }
+      for (const node of this.bonusNodes) {
+        try {
+          node.stop(now + 0.05);
+        } catch {
+          // Already stopped.
+        }
+      }
+      const bus = this.bonusBus;
+      const nodes = this.bonusNodes;
+      this.bonusBus = null;
+      this.bonusNodes = [];
+      window.setTimeout(() => {
+        for (const node of nodes) {
+          try {
+            node.disconnect();
+          } catch {
+            // Ignore.
+          }
+        }
+        try {
+          bus.disconnect();
+        } catch {
+          // Ignore.
+        }
+      }, 120);
+    }
+    this.restoreBonusDuck();
+  }
+
+  get bonusJingleActive(): boolean {
+    return this.bonusBus !== null;
+  }
+
+  private releaseBonusNodes(): void {
+    for (const node of this.bonusNodes) {
+      try {
+        node.disconnect();
+      } catch {
+        // Ignore.
+      }
+    }
+    this.bonusNodes = [];
+    if (this.bonusBus) {
+      try {
+        this.bonusBus.disconnect();
+      } catch {
+        // Ignore.
+      }
+      this.bonusBus = null;
+    }
+  }
+
+  private restoreBonusDuck(): void {
+    if (!this.bonusDucked) return;
+    this.bonusDucked = false;
+    this.applyOutput(0.15);
+  }
+
+  private scheduleChipVoice(
+    ctx: AudioContext,
+    bus: GainNode,
+    src: string,
+    t0: number,
+    step: number,
+    type: OscillatorType,
+    gain: number,
+    sustain: number,
+  ): void {
+    const notes = parseNotes(src);
+    let at = t0;
+    notes.forEach((note, i) => {
+      const dur = note.len * step;
+      if (note.freq > 0) {
+        const osc = ctx.createOscillator();
+        const amp = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(note.freq, at);
+        const next = notes[i + 1];
+        if (note.slide && next && next.freq > 0) {
+          osc.frequency.exponentialRampToValueAtTime(next.freq, at + dur * 0.95);
+        } else if (type === "square" && dur > step * 1.5) {
+          // Light NES-style vibrato on longer lead notes.
+          osc.frequency.setValueAtTime(note.freq, at + dur * 0.35);
+        }
+        const play = Math.max(0.03, dur * sustain);
+        amp.gain.setValueAtTime(0.0001, at);
+        amp.gain.exponentialRampToValueAtTime(gain, at + 0.006);
+        amp.gain.setValueAtTime(gain, at + Math.min(play * 0.6, 0.08));
+        amp.gain.exponentialRampToValueAtTime(0.0001, at + play);
+        osc.connect(amp);
+        amp.connect(bus);
+        osc.start(at);
+        osc.stop(at + play + 0.02);
+        this.bonusNodes.push(osc);
+      }
+      at += dur;
+    });
+  }
+
+  private scheduleChipDrums(ctx: AudioContext, bus: GainNode, pattern: string, t0: number, step: number): void {
+    for (let i = 0; i < pattern.length; i += 1) {
+      const ch = pattern[i]!;
+      const at = t0 + i * step;
+      if (ch === "k" || ch === "K") {
+        const osc = ctx.createOscillator();
+        const amp = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(ch === "K" ? 180 : 150, at);
+        osc.frequency.exponentialRampToValueAtTime(42, at + 0.11);
+        amp.gain.setValueAtTime(0.32, at);
+        amp.gain.exponentialRampToValueAtTime(0.0001, at + 0.13);
+        osc.connect(amp);
+        amp.connect(bus);
+        osc.start(at);
+        osc.stop(at + 0.15);
+        this.bonusNodes.push(osc);
+      } else if (ch === "s" || ch === "S" || ch === "h") {
+        const noise = ctx.createBufferSource();
+        noise.buffer = this.noiseBufferFor(ctx);
+        const filter = ctx.createBiquadFilter();
+        const amp = ctx.createGain();
+        const snare = ch !== "h";
+        filter.type = "highpass";
+        filter.frequency.value = snare ? 1400 : 6500;
+        const len = ch === "S" ? 0.22 : snare ? 0.11 : 0.035;
+        const vol = ch === "S" ? 0.26 : snare ? 0.2 : 0.07;
+        amp.gain.setValueAtTime(vol, at);
+        amp.gain.exponentialRampToValueAtTime(0.0001, at + len);
+        noise.connect(filter);
+        filter.connect(amp);
+        amp.connect(bus);
+        noise.start(at);
+        noise.stop(at + len + 0.01);
+        this.bonusNodes.push(noise);
+      }
+    }
+  }
+
+  private noiseBufferFor(ctx: AudioContext): AudioBuffer {
+    if (!this.noiseBuffer) {
+      const length = Math.floor(ctx.sampleRate * 0.3);
+      const buf = ctx.createBuffer(1, length, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < length; i += 1) data[i] = Math.random() * 2 - 1;
+      this.noiseBuffer = buf;
+    }
+    return this.noiseBuffer;
   }
 
   bonusChime(): void {
+    // 200/500 also clear broken baubles; don't pile the short chime over the bonus chiptune.
+    if (this.bonusJingleActive) return;
     this.melody([523, 659, 784, 1046], 0.1, 0.09);
   }
 
@@ -324,7 +677,7 @@ export class PiezoAudio {
     const el = this.ensureMusicElement();
     const audible = this.musicEnabled && !this.held;
     el.muted = !audible;
-    el.volume = audible && !this.ducked ? this.effectiveMusicVolume() : 0;
+    el.volume = audible && !(this.ducked || this.bonusDucked) ? this.effectiveMusicVolume() : 0;
     if (audible) {
       try {
         await el.play();
@@ -362,7 +715,7 @@ export class PiezoAudio {
     const gain = ctx.createGain();
     source.buffer = this.musicBuffer;
     source.loop = true;
-    gain.gain.value = this.musicEnabled && !this.held && !this.ducked ? this.effectiveMusicVolume() : 0;
+    gain.gain.value = this.musicEnabled && !this.held && !(this.ducked || this.bonusDucked) ? this.effectiveMusicVolume() : 0;
     source.connect(gain);
     gain.connect(ctx.destination);
     source.start();

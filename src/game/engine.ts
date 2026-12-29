@@ -18,7 +18,7 @@ export interface EngineEvents {
   onCatch?: () => void;
   onMissStart?: () => void;
   onSantaPeek?: () => void;
-  onHundred?: () => void;
+  onHundred?: (milestone: number) => void;
   onBonusClear?: () => void;
   onHalfHeal?: () => void;
   onGameOver?: () => void;
@@ -36,7 +36,7 @@ const SANTA_HIDDEN_MS = 15000;
 const SANTA_TRIGGER_DELAY_MS = 5000;
 const MISS_PAUSE_MS = 1400;
 const GAMEOVER_PAUSE_MS = 5600;
-export const BONUS_SCENE_MS = 3800;
+export const BONUS_SCENE_MS = 4500;
 export const BONUS_SKIP_AFTER_MS = 1200;
 const BONUS_GRACE_MS = 700;
 
@@ -440,7 +440,7 @@ export class EggEngine {
       if (nextHundreds % 10 !== 9) {
         this.waitLoopMax = Math.min(28, this.waitLoopMax + 3);
       }
-      this.events.onHundred?.();
+      this.events.onHundred?.(this.score);
       if (this.score > 0 && this.score % 100 === 0) {
         this.bonusMilestone = this.score;
         this.bonusElapsed = 0;

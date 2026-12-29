@@ -48,7 +48,7 @@ export interface UiStrings {
   pressStart: string;
   bestLabel: (best: number) => string;
   attemptLabel: (attempt: number) => string;
-  bonusThemes: readonly [string, string, string, string, string];
+  bonusThemes: readonly [string, string, string, string, string, string, string, string, string];
   legendaryHeadline: string;
   legendarySub: string;
   nextSurprise: (next: number) => string;
@@ -96,11 +96,15 @@ export const STRINGS: Record<Lang, UiStrings> = {
     bestLabel: (b) => `Рекорд: ${b}`,
     attemptLabel: (a) => `Попытка #${a}`,
     bonusThemes: [
-      "ФЕЙЕРВЕРК!",
-      "ТАНЦЫ У ЁЛКИ!",
-      "ПОДАРКИ С НЕБА!",
-      "САНИ ДЕДА МОРОЗА!",
-      "БЕНГАЛЬСКИЕ ОГНИ!",
+      "ШАМПАНСКОЕ В ПОТОЛОК!",
+      "ХОРОВОД У ЁЛКИ!",
+      "СНЕЖНЫЙ БОЙ!",
+      "ТУРБО-САНИ!",
+      "ДИСКОТЕКА 2027!",
+      "ЛАВИНА ПОДАРКОВ!",
+      "РОК-БЭНД СНЕГОВИКА!",
+      "РАКЕТА 2027!",
+      "КУРАНТЫ И САЛЮТ!",
     ],
     legendaryHeadline: "1000! ЛЕГЕНДАРНЫЙ МУЛЬТИК!",
     legendarySub: "ТЫСЯЧА ОЧКОВ — ВОТ ЭТО ДА!",
@@ -147,11 +151,15 @@ export const STRINGS: Record<Lang, UiStrings> = {
     bestLabel: (b) => `Best: ${b}`,
     attemptLabel: (a) => `Attempt #${a}`,
     bonusThemes: [
-      "FIREWORKS!",
-      "TREE DANCE!",
-      "GIFTS FROM THE SKY!",
-      "SANTA'S SLEIGH!",
-      "SPARKLERS!",
+      "CHAMPAGNE POP!",
+      "TREE HOROVOD!",
+      "SNOWBALL FIGHT!",
+      "TURBO SLEIGH!",
+      "DISCO 2027!",
+      "GIFT AVALANCHE!",
+      "SNOWMAN ROCK BAND!",
+      "ROCKET 2027!",
+      "MIDNIGHT FIREWORKS!",
     ],
     legendaryHeadline: "1000! LEGENDARY CARTOON!",
     legendarySub: "ONE THOUSAND POINTS — AMAZING!",
