@@ -69,6 +69,7 @@ export class EggEngine {
   /** Baubles that reached the drop/catch point during the latest egg tick (invariant: <= 1). */
   dropsOnLastTick = 0;
   eggTicks = 0;
+  private lastDropTick = -10;
 
   private rng: () => number;
   private now: () => number;
@@ -163,6 +164,7 @@ export class EggEngine {
     this.bonusMilestone = 0;
     this.bonusElapsed = 0;
     this.dropsOnLastTick = 0;
+    this.lastDropTick = -10;
   }
 
   setBasket(position: ChuteId): void {
@@ -343,12 +345,13 @@ export class EggEngine {
   private shiftCurrentHen(): void {
     const eggs = this.chutes[this.currentHen];
     if (eggs[4]) {
-      if (this.eggInDanger && this.eggInDanger !== this.currentHen) {
-        // Another bauble already reached the drop point on this tick: hold this one
-        // on the last branch slot so it drops on a later tick (never two at once).
+      if ((this.eggInDanger && this.eggInDanger !== this.currentHen) || (this.eggTicks - this.lastDropTick <= 1)) {
+        // Another bauble reached the drop point on this tick or the previous one:
+        // hold this one on the last branch slot to leave at least one gap tick.
         return;
       }
       this.eggInDanger = this.currentHen;
+      this.lastDropTick = this.eggTicks;
       this.dropsOnLastTick += 1;
     }
     if (eggs.some(Boolean)) {
@@ -481,6 +484,7 @@ export class EggEngine {
 
   private clearEggs(): void {
     this.chutes = emptyChutes();
+    this.lastDropTick = -10;
     this.eggInDanger = null;
     this.spawnedEggCounter = 0;
   }

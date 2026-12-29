@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EggEngine } from "./engine";
-import { chuteRow, emptyChutes, isGameOver, missHalves, stepCatcher, type ChuteId } from "./types";
+import { CHUTES, chuteRow, emptyChutes, isGameOver, missHalves, nextChute, stepCatcher, type ChuteId } from "./types";
 
 function engine(): EggEngine {
   return new EggEngine({ rng: () => 0.1 });
@@ -533,4 +533,148 @@ describe("EggEngine negative dtMs safety", () => {
     g.update(5000);
     expect(g.santaVisible).toBe(false);
   });
+});
+
+describe("gap between consecutive drops", () => {
+  const tick = (g: EggEngine) => {
+    const before = g.eggTicks;
+    g.update(18);
+    expect(g.eggTicks).toBe(before + 1);
+  };
+
+  const cases = [
+    { game: "A", score: 50, first: "leftMid", second: "leftDown" },
+    { game: "A", score: 50, first: "rightMid", second: "rightDown" },
+    { game: "A", score: 150, first: "leftUp", second: "leftMid" },
+    { game: "A", score: 150, first: "rightUp", second: "rightMid" },
+    { game: "B", score: 50, first: "leftUp", second: "leftMid" },
+    { game: "B", score: 50, first: "rightUp", second: "rightMid" },
+    { game: "B", score: 150, first: "leftMid", second: "leftDown" },
+    { game: "B", score: 150, first: "rightMid", second: "rightDown" },
+  ] as const;
+
+  for (const c of cases) {
+    for (const immediateCatch of [false, true]) {
+      it(`holds ${c.second} for one tick after ${c.first} drops in Game ${c.game} at ${c.score} (${immediateCatch ? "immediate" : "delayed"} catch)`, () => {
+        const g = engine();
+        g.start(c.game);
+        g.debugSetScore(c.score);
+        g.waitLoopMax = 0;
+        expect(g.liveChutes()).toContain(c.first);
+        expect(nextChute(c.first, g.liveChutes())).toBe(c.second);
+        g.chutes = emptyChutes();
+        g.chutes[c.first][4] = true;
+        g.chutes[c.second][4] = true;
+        g.spawnedEggCounter = 2;
+        g.currentHen = c.first;
+        const elsewhere: ChuteId = c.first.startsWith("left") ? "rightDown" : "leftDown";
+        g.basket = immediateCatch ? c.first : elsewhere;
+
+        tick(g);
+        const n = g.eggTicks;
+        expect(g.dropsOnLastTick).toBe(1);
+        expect(g.chutes[c.first][4]).toBe(false);
+        if (!immediateCatch) {
+          expect(g.eggInDanger).toBe(c.first);
+          g.setBasket(c.first);
+        }
+        expect(g.score).toBe(c.score + 1);
+        expect(g.eggInDanger).toBeNull();
+
+        g.basket = elsewhere;
+        expect(g.currentHen).toBe(c.second);
+        tick(g);
+        expect(g.eggTicks).toBe(n + 1);
+        expect(g.eggInDanger).toBeNull();
+        expect(g.dropsOnLastTick).toBe(0);
+        expect(g.chutes[c.second][4]).toBe(true);
+
+        while (g.eggInDanger === null && g.eggTicks < n + 1 + g.liveChutes().length) {
+          tick(g);
+          if (g.eggInDanger === null) expect(g.chutes[c.second][4]).toBe(true);
+        }
+        expect(g.eggInDanger).toBe(c.second);
+        expect(g.eggTicks).toBeGreaterThanOrEqual(n + 2);
+        expect(g.chutes[c.second][4]).toBe(false);
+        g.setBasket(c.second);
+        expect(g.score).toBe(c.score + 2);
+      });
+    }
+  }
+
+  for (const game of ["A", "B"] as const) {
+    for (const maxSpeed of [false, true]) {
+      it(`leaves at least one tick between all drops in Game ${game}${maxSpeed ? " at maximum speed with six chutes" : " across all levels"}`, () => {
+        for (const seed of [1, 2, 3]) {
+          const tickDrops: ChuteId[] = [];
+          let catches = 0;
+          const g: EggEngine = new EggEngine({
+            rng: seededRng(seed * 7919),
+            events: {
+              onChuteTick: (chute) => {
+                if (g.eggInDanger === chute) tickDrops.push(chute);
+              },
+              onCatch: () => { catches += 1; },
+            },
+          });
+          g.start(game);
+
+          let previousDrop: number | null = null;
+          let drops = 0;
+          let fourChuteDrops = 0;
+          let sixChuteDrops = 0;
+          let highScoreDrops = 0;
+          let minimumGapDrops = 0;
+
+          for (let step = 0; step < 6000; step += 1) {
+            if (g.phase === "bonus") g.update(4000);
+            expect(g.phase).toBe("playing");
+            if (maxSpeed) {
+              g.debugSetScore(180);
+              g.waitLoopMax = 6;
+            }
+
+            const chuteBefore = g.currentHen;
+            const atEdge = g.chutes[chuteBefore][4];
+            const scoreBefore = g.score;
+            const chuteCount = g.liveChutes().length;
+            tickDrops.length = 0;
+            g.basket = CHUTES[step % CHUTES.length]!;
+
+            const tickBefore = g.eggTicks;
+            g.update((g.waitLoopMax + 1) * 18);
+            expect(g.eggTicks).toBe(tickBefore + 1);
+
+            expect(tickDrops.length).toBeLessThanOrEqual(1);
+            expect(g.dropsOnLastTick).toBe(tickDrops.length);
+            const dropped = tickDrops[0];
+            if (dropped !== undefined) {
+              drops += 1;
+              if (previousDrop !== null) {
+                const gap = g.eggTicks - previousDrop;
+                expect(gap).toBeGreaterThanOrEqual(2);
+                if (gap === 2) minimumGapDrops += 1;
+              }
+              previousDrop = g.eggTicks;
+              if (chuteCount === 4) fourChuteDrops += 1;
+              else sixChuteDrops += 1;
+              if (chuteCount === 6 && scoreBefore >= 150) highScoreDrops += 1;
+              if (g.eggInDanger) g.setBasket(g.eggInDanger);
+              expect(g.eggInDanger).toBeNull();
+            } else if (previousDrop !== null && g.eggTicks - previousDrop === 1 && atEdge) {
+              expect(g.chutes[chuteBefore][4]).toBe(true);
+            }
+            expect(g.phase === "miss" || g.phase === "gameover").toBe(false);
+            expect(catches).toBe(drops);
+            expect(g.eggTicks - (previousDrop ?? 0)).toBeLessThan(100);
+          }
+          expect(drops).toBeGreaterThan(500);
+          expect(minimumGapDrops).toBeGreaterThan(0);
+          expect(sixChuteDrops).toBeGreaterThan(300);
+          expect(highScoreDrops).toBeGreaterThan(300);
+          if (game === "A" && !maxSpeed) expect(fourChuteDrops).toBeGreaterThan(50);
+        }
+      });
+    }
+  }
 });
