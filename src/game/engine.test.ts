@@ -325,7 +325,7 @@ describe("EggEngine Santa schedule", () => {
     expect(peeks()).toBe(2);
   });
 
-  it("shows Santa 4s after baubles appear on opposite sides, even if the board is cleared meanwhile", () => {
+  it("ignores 2 baubles on opposite sides and shows Santa 4s after 3 baubles, even if the board is cleared meanwhile", () => {
     const { e, setBoard, delayState, peeks } = setup();
     setBoard();
     e.update(20000);
@@ -336,6 +336,22 @@ describe("EggEngine Santa schedule", () => {
     expect(delayState()).toEqual({ pending: false, elapsed: 0 });
 
     setBoard("leftUp", "rightDown");
+    e.update(1);
+    expect(e.santaVisible).toBe(false);
+    expect(delayState()).toEqual({ pending: false, elapsed: 0 });
+
+    e.update(10000);
+    expect(e.santaVisible).toBe(false);
+    expect(delayState()).toEqual({ pending: false, elapsed: 0 });
+    expect(peeks()).toBe(0);
+
+    setBoard("leftDown", "rightUp");
+    e.update(10000);
+    expect(e.santaVisible).toBe(false);
+    expect(delayState()).toEqual({ pending: false, elapsed: 0 });
+    expect(peeks()).toBe(0);
+
+    setBoard("leftUp", "rightDown", "rightUp");
     e.update(1);
     expect(e.santaVisible).toBe(false);
     expect(delayState()).toEqual({ pending: true, elapsed: 0 });
@@ -351,7 +367,7 @@ describe("EggEngine Santa schedule", () => {
 
   it("clears a pending Santa delay when a new game starts", () => {
     const { e, setBoard, delayState, peeks } = setup();
-    setBoard("leftUp", "rightDown");
+    setBoard("leftUp", "rightDown", "rightUp");
     e.update(15000);
     e.update(2000);
     expect(delayState()).toEqual({ pending: true, elapsed: 2000 });
@@ -366,7 +382,7 @@ describe("EggEngine Santa schedule", () => {
 
   it("freezes the pending Santa delay outside active play", () => {
     const { e, setBoard, delayState, peeks } = setup();
-    setBoard("leftUp", "rightDown");
+    setBoard("leftUp", "rightDown", "rightUp");
     e.update(15000);
     e.update(1000);
     e.phase = "bonus";
@@ -495,6 +511,7 @@ describe("EggEngine negative dtMs safety", () => {
     const armedElapsed = g.snapshot().playElapsedMs;
     g.chutes.leftUp[0] = true;
     g.chutes.rightUp[0] = true;
+    g.chutes.leftDown[0] = true;
     g.update(-5);
     g.update(0);
     expect(g.santaVisible).toBe(false);

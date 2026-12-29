@@ -191,10 +191,7 @@ export class EggEngine {
   }
 
   private canSantaAppear(): boolean {
-    if (this.activeBaubleCount() >= 3) return true;
-    const hasLeft = CHUTES.some((chute) => chuteSide(chute) === "left" && this.chutes[chute].some(Boolean));
-    const hasRight = CHUTES.some((chute) => chuteSide(chute) === "right" && this.chutes[chute].some(Boolean));
-    return hasLeft && hasRight;
+    return this.activeBaubleCount() >= 3;
   }
 
   update(dtMs: number): void {
