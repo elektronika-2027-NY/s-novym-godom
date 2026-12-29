@@ -33,7 +33,7 @@ export interface EngineOptions {
 const STEP_FRAME_MS = 18;
 const SANTA_VISIBLE_MS = 5000;
 const SANTA_HIDDEN_MS = 15000;
-const SANTA_TRIGGER_DELAY_MS = 4000;
+const SANTA_TRIGGER_DELAY_MS = 7000;
 const MISS_PAUSE_MS = 1400;
 const GAMEOVER_PAUSE_MS = 5600;
 export const BONUS_SCENE_MS = 3800;
