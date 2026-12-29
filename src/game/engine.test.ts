@@ -382,9 +382,40 @@ describe("EggEngine Santa schedule", () => {
     expect(peeks()).toBe(0);
   });
 
-  it("shows Santa 7s after 3 baubles trigger it, keeps him for 5s, then starts a new 15s cooldown", () => {
+  it.each<{ positions: ChuteId[] }>([
+    { positions: ["leftUp", "rightDown", "rightUp"] },
+    { positions: ["leftUp", "leftUp", "leftDown"] },
+  ])("keeps Santa hidden with 3 active baubles ($positions)", ({ positions }) => {
     const { e, setBoard, delayState, peeks } = setup();
-    setBoard("leftUp", "leftUp", "leftDown");
+    setBoard(...positions);
+    e.update(15000);
+    expect(e.santaVisible).toBe(false);
+    expect(delayState()).toEqual({ pending: false, elapsed: 0 });
+
+    e.update(10000);
+    expect(e.santaVisible).toBe(false);
+    expect(delayState()).toEqual({ pending: false, elapsed: 0 });
+    expect(peeks()).toBe(0);
+  });
+
+  it("starts the 5s Santa delay with more than 4 active baubles", () => {
+    const { e, setBoard, delayState, peeks } = setup();
+    setBoard("leftUp", "leftDown", "rightUp", "rightDown", "leftUp");
+    e.update(15000);
+    expect(e.santaVisible).toBe(false);
+    expect(delayState()).toEqual({ pending: true, elapsed: 0 });
+    e.update(4999);
+    expect(e.santaVisible).toBe(false);
+    expect(delayState()).toEqual({ pending: true, elapsed: 4999 });
+    expect(peeks()).toBe(0);
+    e.update(1);
+    expect(e.santaVisible).toBe(true);
+    expect(peeks()).toBe(1);
+  });
+
+  it("shows Santa 5s after 4 baubles trigger it, keeps him for 10s, then starts a new 15s cooldown", () => {
+    const { e, setBoard, delayState, peeks } = setup();
+    setBoard("leftUp", "leftUp", "leftDown", "rightUp");
     e.update(14999);
     expect(e.santaVisible).toBe(false);
     expect(delayState()).toEqual({ pending: false, elapsed: 0 });
@@ -394,7 +425,7 @@ describe("EggEngine Santa schedule", () => {
     expect(delayState()).toEqual({ pending: true, elapsed: 0 });
     expect(peeks()).toBe(0);
 
-    e.update(6999);
+    e.update(4999);
     expect(e.santaVisible).toBe(false);
     expect(peeks()).toBe(0);
     e.update(1);
@@ -402,6 +433,8 @@ describe("EggEngine Santa schedule", () => {
     expect(delayState()).toEqual({ pending: false, elapsed: 0 });
     expect(peeks()).toBe(1);
 
+    e.update(5000);
+    expect(e.santaVisible).toBe(true);
     e.update(4999);
     expect(e.santaVisible).toBe(true);
     e.update(1);
@@ -415,12 +448,12 @@ describe("EggEngine Santa schedule", () => {
     expect(delayState()).toEqual({ pending: true, elapsed: 0 });
     expect(peeks()).toBe(1);
 
-    e.update(7000);
+    e.update(5000);
     expect(e.santaVisible).toBe(true);
     expect(peeks()).toBe(2);
   });
 
-  it("ignores 2 baubles on opposite sides and shows Santa 7s after 3 baubles, even if the board is cleared meanwhile", () => {
+  it("ignores up to 3 baubles on opposite sides and shows Santa 5s after 4 baubles, even if the board is cleared meanwhile", () => {
     const { e, setBoard, delayState, peeks } = setup();
     setBoard();
     e.update(20000);
@@ -447,12 +480,18 @@ describe("EggEngine Santa schedule", () => {
     expect(peeks()).toBe(0);
 
     setBoard("leftUp", "rightDown", "rightUp");
+    e.update(10000);
+    expect(e.santaVisible).toBe(false);
+    expect(delayState()).toEqual({ pending: false, elapsed: 0 });
+    expect(peeks()).toBe(0);
+
+    setBoard("leftUp", "rightDown", "rightUp", "leftDown");
     e.update(1);
     expect(e.santaVisible).toBe(false);
     expect(delayState()).toEqual({ pending: true, elapsed: 0 });
 
     setBoard();
-    e.update(6999);
+    e.update(4999);
     expect(e.santaVisible).toBe(false);
     expect(peeks()).toBe(0);
     e.update(1);
@@ -462,7 +501,7 @@ describe("EggEngine Santa schedule", () => {
 
   it("clears a pending Santa delay when a new game starts", () => {
     const { e, setBoard, delayState, peeks } = setup();
-    setBoard("leftUp", "rightDown", "rightUp");
+    setBoard("leftUp", "rightDown", "rightUp", "leftDown");
     e.update(15000);
     e.update(2000);
     expect(delayState()).toEqual({ pending: true, elapsed: 2000 });
@@ -470,14 +509,14 @@ describe("EggEngine Santa schedule", () => {
     e.start("A");
     e.waitLoopMax = 1_000_000;
     expect(delayState()).toEqual({ pending: false, elapsed: 0 });
-    e.update(7000);
+    e.update(5000);
     expect(e.santaVisible).toBe(false);
     expect(peeks()).toBe(0);
   });
 
   it("freezes the pending Santa delay outside active play", () => {
     const { e, setBoard, delayState, peeks } = setup();
-    setBoard("leftUp", "rightDown", "rightUp");
+    setBoard("leftUp", "rightDown", "rightUp", "leftDown");
     e.update(15000);
     e.update(1000);
     e.phase = "bonus";
@@ -485,7 +524,10 @@ describe("EggEngine Santa schedule", () => {
     expect(delayState()).toEqual({ pending: true, elapsed: 1000 });
     expect(peeks()).toBe(0);
     e.phase = "playing";
-    e.update(6000);
+    e.update(3999);
+    expect(e.santaVisible).toBe(false);
+    expect(peeks()).toBe(0);
+    e.update(1);
     expect(e.santaVisible).toBe(true);
     expect(peeks()).toBe(1);
   });
@@ -607,6 +649,7 @@ describe("EggEngine negative dtMs safety", () => {
     g.chutes.leftUp[0] = true;
     g.chutes.rightUp[0] = true;
     g.chutes.leftDown[0] = true;
+    g.chutes.rightDown[0] = true;
     g.update(-5);
     g.update(0);
     expect(g.santaVisible).toBe(false);
@@ -618,14 +661,14 @@ describe("EggEngine negative dtMs safety", () => {
     g.update(0);
     expect(g.santaVisible).toBe(false);
     expect(g.snapshot().playElapsedMs).toBe(pendingElapsed);
-    g.update(6999);
+    g.update(4999);
     expect(g.santaVisible).toBe(false);
     g.update(1);
     expect(g.santaVisible).toBe(true);
     g.update(-5);
     g.update(0);
     expect(g.santaVisible).toBe(true);
-    g.update(5000);
+    g.update(10000);
     expect(g.santaVisible).toBe(false);
   });
 });
