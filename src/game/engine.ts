@@ -39,7 +39,6 @@ const GAMEOVER_PAUSE_MS = 5600;
 export const BONUS_SCENE_MS = 3800;
 export const BONUS_SKIP_AFTER_MS = 1200;
 const BONUS_GRACE_MS = 700;
-const SPAWN_GAP_TICKS = 2;
 
 export class EggEngine {
   phase: Phase = "idle";
@@ -70,7 +69,6 @@ export class EggEngine {
   /** Baubles that reached the drop/catch point during the latest egg tick (invariant: <= 1). */
   dropsOnLastTick = 0;
   eggTicks = 0;
-  private lastSpawnTick = -10;
 
   private rng: () => number;
   private now: () => number;
@@ -165,7 +163,6 @@ export class EggEngine {
     this.bonusMilestone = 0;
     this.bonusElapsed = 0;
     this.dropsOnLastTick = 0;
-    this.lastSpawnTick = -10;
   }
 
   setBasket(position: ChuteId): void {
@@ -368,11 +365,9 @@ export class EggEngine {
     if (pool.some((c) => this.chutes[c][0])) return false;
     const eggs = this.chutes[this.currentHen];
     if (this.spawnedEggCounter >= this.maxEggs) return false;
-    if (this.spawnedEggCounter > 0 && this.eggTicks - this.lastSpawnTick <= SPAWN_GAP_TICKS) return false;
     if (this.randomBit() || this.spawnedEggCounter === 0) {
       eggs[0] = true;
       this.spawnedEggCounter += 1;
-      this.lastSpawnTick = this.eggTicks;
       return true;
     }
     return false;
@@ -488,7 +483,6 @@ export class EggEngine {
 
   private clearEggs(): void {
     this.chutes = emptyChutes();
-    this.lastSpawnTick = -10;
     this.eggInDanger = null;
     this.spawnedEggCounter = 0;
   }

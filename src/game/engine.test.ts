@@ -552,7 +552,7 @@ describe("EggEngine negative dtMs safety", () => {
   });
 });
 
-describe("gap between consecutive spawns", () => {
+describe("spawning and first-position guard", () => {
   const tick = (g: EggEngine) => {
     const before = g.eggTicks;
     g.update(18);
@@ -565,43 +565,61 @@ describe("gap between consecutive spawns", () => {
   };
 
   for (const game of ["A", "B"] as const) {
-    it("leaves at least two ticks between spawns while baubles remain in Game " + game, () => {
+    it("spawns on the tick when the first position clears without an additional gap in Game " + game, () => {
       const g = engine();
       g.start(game);
       g.debugSetScore(550);
       g.waitLoopMax = 0;
+      const pool = g.liveChutes();
 
       tick(g);
       const n = g.eggTicks;
+      const first = pool.find((c) => g.chutes[c][0])!;
       expect(g.spawnedEggCounter).toBe(1);
+      expect(first).toBeDefined();
 
-      for (const offset of [1, 2]) {
-        favorableSpawn(g);
-        tick(g);
-        expect(g.eggTicks).toBe(n + offset);
-        expect(g.spawnedEggCounter).toBe(1);
-      }
-
+      // Another occupied chute takes the next turn while the first bauble is still in slot 0.
+      const index = pool.indexOf(first);
+      const second = pool[(index + 1) % pool.length]!;
+      g.chutes[second][2] = true;
+      g.spawnedEggCounter = 2;
+      g.currentHen = second;
       favorableSpawn(g);
       tick(g);
-      expect(g.eggTicks).toBe(n + 3);
+      expect(g.eggTicks).toBe(n + 1);
+      expect(g.chutes[first][0]).toBe(true);
+      expect(g.chutes[second][3]).toBe(true);
       expect(g.spawnedEggCounter).toBe(2);
 
-      for (const offset of [4, 5]) {
-        favorableSpawn(g);
-        tick(g);
-        expect(g.eggTicks).toBe(n + offset);
-        expect(g.spawnedEggCounter).toBe(2);
-      }
+      // Once the original chute moves its bauble out of slot 0, spawn immediately.
       favorableSpawn(g);
       tick(g);
-      expect(g.eggTicks).toBe(n + 6);
+      expect(g.eggTicks).toBe(n + 2);
+      expect(g.chutes[first][1]).toBe(true);
+      expect(g.chutes[first][0]).toBe(true);
       expect(g.spawnedEggCounter).toBe(3);
+    });
+
+    it("can spawn again on the very next tick when the first position clears in Game " + game, () => {
+      const g = engine();
+      g.start(game);
+      g.debugSetScore(550);
+      g.waitLoopMax = 0;
+      tick(g);
+      const n = g.eggTicks;
+      const first = g.liveChutes().find((c) => g.chutes[c][0])!;
+      expect(g.spawnedEggCounter).toBe(1);
+
+      favorableSpawn(g);
+      tick(g);
+      expect(g.eggTicks).toBe(n + 1);
+      expect(g.chutes[first].slice(0, 3)).toEqual([true, true, false]);
+      expect(g.spawnedEggCounter).toBe(2);
     });
 
     it("does not spawn while another active chute has a bauble in the first position in Game " + game, () => {
       const g = engine();
-      const internal = g as unknown as { maybeSpawn: () => void; lastSpawnTick: number };
+      const internal = g as unknown as { maybeSpawn: () => void };
       g.start(game);
       g.debugSetScore(550);
       const pool = g.liveChutes();
@@ -613,10 +631,8 @@ describe("gap between consecutive spawns", () => {
           g.currentHen = current;
           g.chutes[other][0] = true;
           g.spawnedEggCounter = 1;
-          internal.lastSpawnTick = 0;
-          g.eggTicks = 3;
+          g.eggTicks = 1;
 
-          expect(g.eggTicks - internal.lastSpawnTick).toBeGreaterThan(2);
           expect(g.spawnedEggCounter).toBeLessThan(g.maxEggs);
 
           favorableSpawn(g);
@@ -624,7 +640,6 @@ describe("gap between consecutive spawns", () => {
           expect(g.chutes[current][0]).toBe(false);
           expect(g.chutes[other][0]).toBe(true);
           expect(g.spawnedEggCounter).toBe(1);
-          expect(internal.lastSpawnTick).toBe(0);
 
           g.chutes[other][0] = false;
           g.chutes[other][1] = true;
@@ -632,14 +647,12 @@ describe("gap between consecutive spawns", () => {
           internal.maybeSpawn();
           expect(g.chutes[current][0]).toBe(true);
           expect(g.spawnedEggCounter).toBe(2);
-          expect(internal.lastSpawnTick).toBe(g.eggTicks);
         }
       }
     });
 
     it("spawns immediately when the screen becomes empty in Game " + game, () => {
       const g = engine();
-      const internal = g as unknown as { lastSpawnTick: number };
       g.start(game);
       g.debugSetScore(550);
       g.waitLoopMax = 0;
@@ -655,7 +668,8 @@ describe("gap between consecutive spawns", () => {
       g.chutes[first][4] = true;
       g.currentHen = first;
       g.basket = first;
-      favorableSpawn(g);
+      // Prevent a replacement spawn on the catching tick so the screen becomes empty.
+      (g as unknown as { randomSeed: number }).randomSeed = 0;
       tick(g);
       expect(g.spawnedEggCounter).toBe(0);
 
@@ -664,12 +678,10 @@ describe("gap between consecutive spawns", () => {
       expect(g.eggTicks).toBe(n + 2);
       expect(g.spawnedEggCounter).toBe(1);
       expect(g.chutes[second][0]).toBe(true);
-      expect(internal.lastSpawnTick).toBe(g.eggTicks);
 
-      // A miss clears the screen and the spawn timer.
+      // A miss clears the screen.
       g.debugForceMiss(first);
       expect(g.spawnedEggCounter).toBe(0);
-      expect(internal.lastSpawnTick).toBe(-10);
       g.update(1400);
       expect(g.phase).toBe("playing");
       g.waitLoopMax = 0;
@@ -677,7 +689,6 @@ describe("gap between consecutive spawns", () => {
       expect(g.spawnedEggCounter).toBe(1);
 
       g.start(game);
-      expect(internal.lastSpawnTick).toBe(-10);
       g.waitLoopMax = 0;
       tick(g);
       expect(g.spawnedEggCounter).toBe(1);
@@ -707,9 +718,10 @@ describe("gap between consecutive spawns", () => {
     });
 
     for (const maxSpeed of [false, true]) {
-      it("spaces spawns and never drops two baubles on one tick in Game " + game + (maxSpeed ? " at maximum speed and high scores" : " across all levels"), () => {
+      it("respects first-position guard and never drops two baubles on one tick in Game " + game + (maxSpeed ? " at maximum speed and high scores" : " across all levels"), () => {
         for (const seed of [1, 2, 3]) {
           const tickSpawns: { chute: ChuteId; existing: number }[] = [];
+          let occupiedBeforeSpawn = false;
           let catches = 0;
           const g: EggEngine = new EggEngine({
             rng: seededRng(seed * 7919),
@@ -719,14 +731,15 @@ describe("gap between consecutive spawns", () => {
           });
           g.start(game);
 
-          const internals = g as unknown as { maybeSpawn: () => void; lastSpawnTick: number };
+          const internals = g as unknown as { maybeSpawn: () => void };
           const originalSpawn = internals.maybeSpawn.bind(g);
           internals.maybeSpawn = () => {
             const existing = g.spawnedEggCounter;
+            occupiedBeforeSpawn = g.liveChutes().some((c) => g.chutes[c][0]);
             originalSpawn();
+            if (occupiedBeforeSpawn) expect(g.spawnedEggCounter).toBe(existing);
             if (g.spawnedEggCounter > existing) {
               tickSpawns.push({ chute: g.currentHen, existing });
-              expect(internals.lastSpawnTick).toBe(g.eggTicks);
             }
           };
 
@@ -735,7 +748,7 @@ describe("gap between consecutive spawns", () => {
           let drops = 0;
           let spacedSpawns = 0;
           let emptySpawns = 0;
-          let minimumGapSpawns = 0;
+          let earlySpawns = 0;
           let highScoreSpawns = 0;
 
           for (let step = 0; step < 6000; step += 1) {
@@ -769,8 +782,8 @@ describe("gap between consecutive spawns", () => {
                 spacedSpawns += 1;
                 expect(previousSpawn).not.toBeNull();
                 const gap = g.eggTicks - previousSpawn!;
-                expect(gap).toBeGreaterThanOrEqual(3);
-                if (gap === 3) minimumGapSpawns += 1;
+                expect(gap).toBeGreaterThanOrEqual(1);
+                if (gap < 3) earlySpawns += 1;
               } else {
                 emptySpawns += 1;
               }
@@ -794,7 +807,7 @@ describe("gap between consecutive spawns", () => {
           expect(spawns).toBeGreaterThan(500);
           expect(spacedSpawns).toBeGreaterThan(0);
           expect(emptySpawns).toBeGreaterThan(0);
-          expect(minimumGapSpawns).toBeGreaterThan(0);
+          expect(earlySpawns).toBeGreaterThan(0);
           expect(highScoreSpawns).toBeGreaterThan(0);
         }
       });
