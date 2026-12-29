@@ -1,0 +1,174 @@
+import type { AudioMode } from "./audio/piezo";
+
+export type Lang = "ru" | "en";
+
+const LANG_KEY = "ny_egg_lang";
+
+export function loadLang(): Lang {
+  try {
+    return localStorage.getItem(LANG_KEY) === "en" ? "en" : "ru";
+  } catch {
+    return "ru";
+  }
+}
+
+export function saveLang(lang: Lang): void {
+  try {
+    localStorage.setItem(LANG_KEY, lang);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function formatGreeting(name: string, lang: Lang): string {
+  const clean = name.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 24);
+  if (lang === "en") return clean ? `Happy New Year, ${clean}!` : "Happy New Year!";
+  return clean ? `С новым годом, ${clean}!` : "С новым годом!";
+}
+
+export interface UiStrings {
+  gameA: string;
+  gameB: string;
+  pause: string;
+  pauseTitle: string;
+  resumeTitle: string;
+  volPrefix: string;
+  volTitle: (vol: number) => string;
+  soundMode: Record<AudioMode, { label: string; title: string }>;
+  tracks: readonly [string, string, string, string];
+  caption: string;
+  giftTitle: string;
+  fsEnter: string;
+  fsExit: string;
+  miss: string;
+  pauseBanner: string;
+  gameOver: string;
+  attemptAndBest: (attempt: number, best: number) => string;
+  newRecord: string;
+  pressStart: string;
+  bestLabel: (best: number) => string;
+  attemptLabel: (attempt: number) => string;
+  bonusThemes: readonly [string, string, string, string, string];
+  legendaryHeadline: string;
+  legendarySub: string;
+  nextSurprise: (next: number) => string;
+  pressAnyContinue: string;
+  portraitTitle: string;
+  portraitBody: string;
+  modalTitle: string;
+  modalClose: string;
+  modalName: string;
+  modalNamePlaceholder: string;
+  modalPhoto: string;
+  modalZoom: string;
+  modalRotate: string;
+  modalHint: string;
+  modalSave: string;
+  modalPrivacy: string;
+  langSwitchTitle: string;
+}
+
+export const STRINGS: Record<Lang, UiStrings> = {
+  ru: {
+    gameA: "ИГРА А",
+    gameB: "ИГРА Б",
+    pause: "ПАУЗА",
+    pauseTitle: "Пауза",
+    resumeTitle: "Продолжить игру",
+    volPrefix: "ГРОМ",
+    volTitle: (v) => `Громкость музыки: ${v}%`,
+    soundMode: {
+      all: { label: "ЗВУК: ВСЁ", title: "Звук: музыка и эффекты" },
+      sfx: { label: "ЗВУК: SFX", title: "Звук: только эффекты (музыка выкл)" },
+      off: { label: "ЗВУК: ВЫКЛ", title: "Звук: выключен" },
+    },
+    tracks: ["Классика", "Аркада", "Вальс", "Бубенцы"],
+    caption: "ЭЛЕКТРОНИКА 2027",
+    giftTitle: "Своё фото и имя",
+    fsEnter: "Во весь экран",
+    fsExit: "Выйти из полного экрана",
+    miss: "ПРОМАХ",
+    pauseBanner: "ПАУЗА",
+    gameOver: "ИГРА ОКОНЧЕНА",
+    attemptAndBest: (a, b) => `Попытка #${a} · Рекорд ${b}`,
+    newRecord: "НОВЫЙ РЕКОРД!",
+    pressStart: "НАЖМИТЕ ИГРА А ИЛИ ИГРА Б",
+    bestLabel: (b) => `Рекорд: ${b}`,
+    attemptLabel: (a) => `Попытка #${a}`,
+    bonusThemes: [
+      "ФЕЙЕРВЕРК!",
+      "ТАНЦЫ У ЁЛКИ!",
+      "ПОДАРКИ С НЕБА!",
+      "САНИ ДЕДА МОРОЗА!",
+      "БЕНГАЛЬСКИЕ ОГНИ!",
+    ],
+    legendaryHeadline: "1000! ЛЕГЕНДАРНЫЙ МУЛЬТИК!",
+    legendarySub: "ТЫСЯЧА ОЧКОВ — ВОТ ЭТО ДА!",
+    nextSurprise: (n) => `Следующий сюрприз на ${n}!`,
+    pressAnyContinue: "нажмите любую кнопку, чтобы продолжить",
+    portraitTitle: "Поверните телефон горизонтально",
+    portraitBody: "Для игры в «Электронику-2027» нужен альбомный режим и крепкие нервы",
+    modalTitle: "Фото и имя",
+    modalClose: "Закрыть",
+    modalName: "Имя",
+    modalNamePlaceholder: "Вася",
+    modalPhoto: "Фото",
+    modalZoom: "Масштаб",
+    modalRotate: "Поворот",
+    modalHint: "Перетащите фото внутри рамки, чтобы выделить лицо.",
+    modalSave: "Сохранить",
+    modalPrivacy: "Фото остаётся только в вашем браузере и никуда не отправляется",
+    langSwitchTitle: "Переключить язык: Русский / English",
+  },
+  en: {
+    gameA: "GAME A",
+    gameB: "GAME B",
+    pause: "PAUSE",
+    pauseTitle: "Pause",
+    resumeTitle: "Resume game",
+    volPrefix: "VOL",
+    volTitle: (v) => `Music volume: ${v}%`,
+    soundMode: {
+      all: { label: "SOUND: ALL", title: "Sound: music and SFX" },
+      sfx: { label: "SOUND: SFX", title: "Sound: SFX only (music off)" },
+      off: { label: "SOUND: OFF", title: "Sound: off" },
+    },
+    tracks: ["CLASSIC", "ARCADE", "WALTZ", "JINGLE"],
+    caption: "ELEKTRONIKA 2027",
+    giftTitle: "Custom photo & name",
+    fsEnter: "Fullscreen",
+    fsExit: "Exit fullscreen",
+    miss: "MISS",
+    pauseBanner: "PAUSE",
+    gameOver: "GAME OVER",
+    attemptAndBest: (a, b) => `Attempt #${a} · Best ${b}`,
+    newRecord: "NEW RECORD!",
+    pressStart: "PRESS GAME A OR GAME B",
+    bestLabel: (b) => `Best: ${b}`,
+    attemptLabel: (a) => `Attempt #${a}`,
+    bonusThemes: [
+      "FIREWORKS!",
+      "TREE DANCE!",
+      "GIFTS FROM THE SKY!",
+      "SANTA'S SLEIGH!",
+      "SPARKLERS!",
+    ],
+    legendaryHeadline: "1000! LEGENDARY CARTOON!",
+    legendarySub: "ONE THOUSAND POINTS — AMAZING!",
+    nextSurprise: (n) => `Next surprise at ${n}!`,
+    pressAnyContinue: "press any button to continue",
+    portraitTitle: "Rotate your phone sideways",
+    portraitBody: "Elektronika 2027 needs landscape mode and steady nerves",
+    modalTitle: "Photo & Name",
+    modalClose: "Close",
+    modalName: "Name",
+    modalNamePlaceholder: "Alex",
+    modalPhoto: "Photo",
+    modalZoom: "Zoom",
+    modalRotate: "Rotate",
+    modalHint: "Drag the photo inside the frame to center your face.",
+    modalSave: "Save",
+    modalPrivacy: "Your photo stays in your browser and is never uploaded",
+    langSwitchTitle: "Switch language: Russian / English",
+  },
+};
