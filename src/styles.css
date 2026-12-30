@@ -1274,3 +1274,15 @@ body.portrait-locked .fs-fab {
     border-radius: 20px;
   }
 }
+
+/* Keep corner controls clear of the rounded mobile rim */
+@media (orientation: landscape) and (max-height: 540px),
+       (orientation: landscape) and (max-width: 980px) {
+  .top-bar > .gift-fab {
+    left: 8px;
+  }
+
+  .top-bar > .fs-fab {
+    right: 8px;
+  }
+}
