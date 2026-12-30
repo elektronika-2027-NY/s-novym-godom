@@ -1974,7 +1974,7 @@ describe("EggEngine new holiday events", () => {
     expect(g.goldenBauble).toBeNull();
   });
 
-  it.each([[0, 20], [0.5, 30], [0.999, 40]])("schedules crackers every 20–40 points (random %s)", (value, interval) => {
+  it.each([[0, 12], [0.5, 19], [0.999, 25]])("schedules crackers every 12–25 points (random %s)", (value, interval) => {
     let random = value;
     const g = frozen(() => random);
     isolate(g);
@@ -1995,18 +1995,18 @@ describe("EggEngine new holiday events", () => {
     random = 0.999;
     const first = spawnFresh();
     expect(g.crackerBauble).toEqual({ chute: first, index: 0 });
-    expect(g.nextCrackerScore).toBe(interval + 40);
+    expect(g.nextCrackerScore).toBe(interval + 25);
 
     g.crackerBauble = null;
-    g.score = interval + 39;
+    g.score = interval + 24;
     spawnFresh();
     expect(g.crackerBauble).toBeNull();
 
-    g.score = interval + 40;
+    g.score = interval + 25;
     random = 0;
     const second = spawnFresh();
     expect(g.crackerBauble).toEqual({ chute: second, index: 0 });
-    expect(g.nextCrackerScore).toBe(interval + 60);
+    expect(g.nextCrackerScore).toBe(interval + 37);
 
     random = value;
     g.start("A");

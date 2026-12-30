@@ -6,7 +6,8 @@ type Case = [GameKind, ChuteId, ChuteId];
 
 const cases: Case[] = (["left", "right"] as const).flatMap((side): Case[] => [
   ["A", chuteAt(side, 2), chuteAt(side, 1)],
-  ["A", chuteAt(side, 1), chuteAt(side, 1)],
+  ["A", chuteAt(side, 1), chuteAt(side, 0)],
+  ["A", chuteAt(side, 0), chuteAt(side, 0)],
   ["B", chuteAt(side, 2), chuteAt(side, 1)],
   ["B", chuteAt(side, 1), chuteAt(side, 0)],
   ["B", chuteAt(side, 0), chuteAt(side, 0)],
@@ -119,5 +120,29 @@ describe("missed cracker startles the character", () => {
     expect(g.snapshot().jumpLeftMs).toBe(CRACKER_JUMP_MS);
     g.update(CRACKER_JUMP_MS);
     expect(g.snapshot().jumpLeftMs).toBe(0);
+  });
+  it.each((["left", "right"] as const).flatMap((side) =>
+    (["A", "B"] as const).map((game): [GameKind, typeof side] => [game, side]),
+  ))("Game %s: manual controls reach all branches on the %s side after jumps", (game, side) => {
+    const g = newGame(game);
+    g.setBasket(chuteAt(side, 2));
+    g.moveCatcher(side, "up");
+    expect(g.basket).toBe(chuteAt(side, 1));
+    g.moveCatcher(side, "up");
+    expect(g.basket).toBe(chuteAt(side, 0));
+
+    g.setBasket(chuteAt(side, 2));
+    for (const row of [1, 0, 0]) {
+      dodge(g);
+      expect(g.basket).toBe(chuteAt(side, row));
+      expect(g.snapshot().jumpLeftMs).toBe(CRACKER_JUMP_MS);
+      g.update(CRACKER_JUMP_MS);
+      expect(g.basket).toBe(chuteAt(side, row));
+    }
+
+    g.setBasket(chuteAt(side, 1));
+    expect(g.basket).toBe(chuteAt(side, 1));
+    g.setBasket(chuteAt(side, 0));
+    expect(g.basket).toBe(chuteAt(side, 0));
   });
 });
