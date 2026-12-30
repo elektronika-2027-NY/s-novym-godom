@@ -396,34 +396,63 @@ export class PiezoAudio {
     osc.stop(t0 + 0.38);
   }
 
-  /** Soft frosty gust: filtered noise plus a light bell. */
+  /** Audible winter gust with a soft high-frequency rustle of snow. */
   playBlizzardStart(): void {
     if (!this.sfxEnabled || this.held) return;
     const ctx = this.ensure();
     const t0 = ctx.currentTime;
-    const length = Math.floor(ctx.sampleRate * 0.42);
-    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < length; i += 1) data[i] = Math.random() * 2 - 1;
-    const noise = ctx.createBufferSource();
-    noise.buffer = buffer;
-    const filter = ctx.createBiquadFilter();
-    filter.type = "bandpass";
-    filter.frequency.setValueAtTime(900, t0);
-    filter.frequency.exponentialRampToValueAtTime(1800, t0 + 0.22);
-    filter.frequency.exponentialRampToValueAtTime(700, t0 + 0.4);
-    filter.Q.value = 0.8;
-    const amp = ctx.createGain();
-    amp.gain.setValueAtTime(0.0001, t0);
-    amp.gain.exponentialRampToValueAtTime(0.06, t0 + 0.06);
-    amp.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.42);
-    noise.connect(filter);
-    filter.connect(amp);
-    amp.connect(ctx.destination);
-    noise.start(t0);
-    noise.stop(t0 + 0.44);
-    this.beep(2093, 0.18, 0.03, "sine", 0.08);
-    this.beep(2637, 0.16, 0.025, "triangle", 0.16);
+    const duration = 2.8;
+    const length = Math.ceil(ctx.sampleRate * duration);
+
+    const createNoise = (): AudioBufferSourceNode => {
+      const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i += 1) data[i] = Math.random() * 2 - 1;
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      return source;
+    };
+
+    const wind = createNoise();
+    const bandpass = ctx.createBiquadFilter();
+    bandpass.type = "bandpass";
+    bandpass.Q.value = 2.2;
+    bandpass.frequency.setValueAtTime(450, t0);
+    bandpass.frequency.exponentialRampToValueAtTime(1250, t0 + 0.7);
+    bandpass.frequency.exponentialRampToValueAtTime(650, t0 + 1.35);
+    bandpass.frequency.exponentialRampToValueAtTime(950, t0 + 1.95);
+    bandpass.frequency.exponentialRampToValueAtTime(400, t0 + duration);
+
+    const windGain = ctx.createGain();
+    windGain.gain.setValueAtTime(0, t0);
+    windGain.gain.linearRampToValueAtTime(0.28, t0 + 0.55);
+    windGain.gain.linearRampToValueAtTime(0.23, t0 + 1.35);
+    windGain.gain.linearRampToValueAtTime(0.27, t0 + 1.9);
+    windGain.gain.linearRampToValueAtTime(0, t0 + duration);
+    wind.connect(bandpass);
+    bandpass.connect(windGain);
+    windGain.connect(ctx.destination);
+
+    const snow = createNoise();
+    const highpass = ctx.createBiquadFilter();
+    highpass.type = "highpass";
+    highpass.frequency.setValueAtTime(3600, t0);
+    highpass.Q.value = 0.7;
+    const snowGain = ctx.createGain();
+    snowGain.gain.setValueAtTime(0, t0);
+    snowGain.gain.linearRampToValueAtTime(0.035, t0 + 0.7);
+    snowGain.gain.linearRampToValueAtTime(0.05, t0 + 1.15);
+    snowGain.gain.linearRampToValueAtTime(0.032, t0 + 1.6);
+    snowGain.gain.linearRampToValueAtTime(0.045, t0 + 2.0);
+    snowGain.gain.linearRampToValueAtTime(0, t0 + duration);
+    snow.connect(highpass);
+    highpass.connect(snowGain);
+    snowGain.connect(ctx.destination);
+
+    for (const source of [wind, snow]) {
+      source.start(t0);
+      source.stop(t0 + duration);
+    }
   }
 
   /** Happy golden coin / short fanfare for +5. */
@@ -435,35 +464,97 @@ export class PiezoAudio {
     this.beep(2093, 0.16, 0.06, "sine", 0.21);
   }
 
-  /** Cheerful confetti pop and a positive chime for a dodged cracker. */
+  /** Sharp confetti pop followed by three rising success notes. */
   playCrackerDodge(): void {
     if (!this.sfxEnabled || this.held) return;
-    this.beep(520, 0.05, 0.08, "square", 0);
-    this.beep(880, 0.06, 0.06, "triangle", 0.04);
-    this.beep(1174, 0.08, 0.05, "sine", 0.1);
-    this.beep(1568, 0.1, 0.045, "triangle", 0.16);
-    this.beep(2093, 0.12, 0.035, "sine", 0.22);
+    const ctx = this.ensure();
+    const t0 = ctx.currentTime;
+
+    const pop = ctx.createOscillator();
+    const popGain = ctx.createGain();
+    pop.type = "sine";
+    pop.frequency.setValueAtTime(600, t0);
+    pop.frequency.exponentialRampToValueAtTime(150, t0 + 0.035);
+    popGain.gain.setValueAtTime(0.0001, t0);
+    popGain.gain.linearRampToValueAtTime(0.34, t0 + 0.002);
+    popGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.039);
+    pop.connect(popGain);
+    popGain.connect(ctx.destination);
+    pop.start(t0);
+    pop.stop(t0 + 0.042);
+
+    const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.055), ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1;
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(3200, t0);
+    filter.Q.value = 0.8;
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.setValueAtTime(0.0001, t0);
+    noiseGain.gain.linearRampToValueAtTime(0.45, t0 + 0.001);
+    noiseGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.055);
+    noise.connect(filter);
+    filter.connect(noiseGain);
+    noiseGain.connect(ctx.destination);
+    noise.start(t0);
+    noise.stop(t0 + 0.055);
+
+    [1046.5, 1318.5, 1568].forEach((freq, i) => {
+      const delay = 0.065 + i * 0.075;
+      const duration = i === 2 ? 0.16 : 0.09;
+      this.beep(freq, duration, 0.12, "triangle", delay);
+      this.beep(freq * 2, duration * 0.75, 0.035, "sine", delay);
+    });
   }
 
-  /** Funny short 8-bit boom when a cracker is caught. */
+  /** Punchy cartoon explosion when the player catches a cracker. */
   playCrackerBoom(): void {
     if (!this.sfxEnabled || this.held) return;
     const ctx = this.ensure();
     const t0 = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const amp = ctx.createGain();
-    osc.type = "sawtooth";
-    osc.frequency.setValueAtTime(180, t0);
-    osc.frequency.exponentialRampToValueAtTime(70, t0 + 0.18);
-    amp.gain.setValueAtTime(0.0001, t0);
-    amp.gain.exponentialRampToValueAtTime(0.12, t0 + 0.008);
-    amp.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.2);
-    osc.connect(amp);
-    amp.connect(ctx.destination);
-    osc.start(t0);
-    osc.stop(t0 + 0.22);
-    this.beep(140, 0.08, 0.08, "square", 0.02);
-    this.beep(90, 0.12, 0.06, "triangle", 0.08);
+
+    for (const type of ["triangle", "sawtooth"] as const) {
+      const osc = ctx.createOscillator();
+      const amp = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(170, t0);
+      osc.frequency.exponentialRampToValueAtTime(42, t0 + 0.2);
+      amp.gain.setValueAtTime(0.0001, t0);
+      amp.gain.linearRampToValueAtTime(type === "triangle" ? 0.34 : 0.12, t0 + 0.003);
+      amp.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.21);
+      osc.connect(amp);
+      amp.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.22);
+    }
+
+    const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.22), ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i += 1) {
+      // Irregular sharp bursts give the explosion a crackling texture.
+      const crackle = Math.random() < 0.08 ? 1 : 0.65;
+      data[i] = (Math.random() * 2 - 1) * crackle + (Math.random() < 0.015 ? (Math.random() < 0.5 ? -0.8 : 0.8) : 0);
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(4200, t0);
+    filter.frequency.exponentialRampToValueAtTime(350, t0 + 0.22);
+    filter.Q.value = 0.7;
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.setValueAtTime(0.0001, t0);
+    noiseGain.gain.linearRampToValueAtTime(0.48, t0 + 0.002);
+    noiseGain.gain.exponentialRampToValueAtTime(0.16, t0 + 0.08);
+    noiseGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.22);
+    noise.connect(filter);
+    filter.connect(noiseGain);
+    noiseGain.connect(ctx.destination);
+    noise.start(t0);
+    noise.stop(t0 + 0.22);
   }
 
   bonusJingle(): void {
