@@ -175,24 +175,25 @@ describe("EggEngine scoring and tempo", () => {
       expect(game.maxEggs).toBe(2);
       const bonus = mode === "B" ? 1 : 0;
       const curve: [number, number][] = [
-        [0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [14, 2], [15, 3], [39, 3], [40, 4],
-        [79, 4], [80, 5], [139, 5], [140, 5], [159, 5], [160, 6], [259, 6], [260, 7],
-        [399, 7], [400, 8], [450, 8], [999, 8], [1000, 8], [9999, 8],
+        [0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [15, 2], [29, 2],
+        [30, 3], [99, 3], [100, 4], [219, 4], [220, 5], [399, 5],
+        [400, 6], [500, 6], [999, 6], [1000, 6], [9999, 6],
       ];
       for (const [score, expected] of curve) {
         game.debugSetScore(score);
-        expect(game.maxEggs, "score " + score).toBe(score < 5 ? 2 : expected + bonus);
+        expect(game.maxEggs, "score " + score).toBe(score < 30 ? 2 : expected + bonus);
       }
+      const thresholds = [30, 100, 220, 400];
       game.debugSetScore(0);
       let previous = game.maxEggs;
       for (let score = 1; score <= 9999; score += 1) {
         internal.applyScore();
         expect(game.maxEggs, "score " + score).toBeGreaterThanOrEqual(previous);
-        expect(game.maxEggs, "score " + score).toBeLessThanOrEqual(mode === "A" ? 8 : 9);
-        expect(game.maxEggs - previous, "score " + score).toBeLessThanOrEqual(1);
+        expect(game.maxEggs, "score " + score).toBeLessThanOrEqual(mode === "A" ? 6 : 7);
+        expect(game.maxEggs - previous, "score " + score).toBe(thresholds.includes(score) ? (score === 30 ? 1 + bonus : 1) : 0);
         previous = game.maxEggs;
       }
-      expect(game.maxEggs).toBe(mode === "A" ? 8 : 9);
+      expect(game.maxEggs).toBe(mode === "A" ? 6 : 7);
       for (const hundred of [100, 200, 300]) {
         game.debugSetScore(hundred - 1);
         const before = game.maxEggs;

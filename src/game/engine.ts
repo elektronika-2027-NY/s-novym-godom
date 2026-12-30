@@ -469,13 +469,10 @@ export class EggEngine {
 
   private computeMaxEggs(): void {
     const bonus = this.game === "B" ? 1 : 0;
-    if (this.score >= 400) this.maxEggs = 8 + bonus;
-    else if (this.score >= 260) this.maxEggs = 7 + bonus;
-    else if (this.score >= 160) this.maxEggs = 6 + bonus;
-    else if (this.score >= 80) this.maxEggs = 5 + bonus;
-    else if (this.score >= 40) this.maxEggs = 4 + bonus;
-    else if (this.score >= 15) this.maxEggs = 3 + bonus;
-    else if (this.score >= 5) this.maxEggs = 2 + bonus;
+    if (this.score >= 400) this.maxEggs = 6 + bonus;
+    else if (this.score >= 220) this.maxEggs = 5 + bonus;
+    else if (this.score >= 100) this.maxEggs = 4 + bonus;
+    else if (this.score >= 30) this.maxEggs = 3 + bonus;
     else this.maxEggs = 2;
   }
 
