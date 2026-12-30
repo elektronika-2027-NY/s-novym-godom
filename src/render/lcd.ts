@@ -1409,9 +1409,9 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameSnapshot, timeMs: num
   drawSoundIcon(ctx, 704, 474, state.soundOn);
 
   if (musicBadge) {
-    // Quiet music-mode badge just left of the speaker, same calm ink as ИГРА А.
+    // Music-mode badge just left of the speaker, slightly softer than the speaker icon.
     ctx.save();
-    ctx.globalAlpha = 0.42;
+    ctx.globalAlpha = 0.88;
     ctx.fillStyle = "#101210";
     ctx.font = "800 16px 'Trebuchet MS', sans-serif";
     ctx.textAlign = "right";
