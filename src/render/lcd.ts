@@ -871,7 +871,6 @@ function drawGoldenBauble(ctx: CanvasRenderingContext2D, x: number, y: number, t
 }
 
 function drawCrackerBauble(ctx: CanvasRenderingContext2D, x: number, y: number, timeMs: number): void {
-  const spark = Math.floor(timeMs / 120) % 2 === 0;
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(-0.55);
@@ -895,12 +894,49 @@ function drawCrackerBauble(ctx: CanvasRenderingContext2D, x: number, y: number, 
   ctx.moveTo(18, 0);
   ctx.quadraticCurveTo(24, -4, 26, -9);
   ctx.stroke();
-  if (spark) {
-    ctx.fillStyle = "#ffe27a";
+  ctx.translate(27, -11);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  // A small flickering star and three nearby sparks.
+  const angles = [-2.4, -1.05, 0.05];
+  angles.forEach((angle, i) => {
+    const flight = (timeMs / 480 + i / 3) % 1;
+    const distance = 5.5 + flight * 3.5;
+    ctx.save();
+    ctx.globalAlpha *= 0.95 - flight * 0.45;
     ctx.beginPath();
-    ctx.arc(27, -11, 2.4, 0, Math.PI * 2);
+    ctx.arc(Math.cos(angle) * distance, Math.sin(angle) * distance, 1.05, 0, Math.PI * 2);
+    ctx.fillStyle = i === 1 ? "#fff3b0" : "#ffc34d";
     ctx.fill();
+    ctx.strokeStyle = "rgba(65, 35, 15, 0.8)";
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  const outer = 4.4 + Math.sin(timeMs / 110) * 0.55;
+  ctx.rotate(Math.sin(timeMs / 260) * 0.25);
+  ctx.beginPath();
+  for (let i = 0; i < 8; i += 1) {
+    const angle = -Math.PI / 2 + i * Math.PI / 4;
+    const radius = i % 2 === 0 ? outer : 1.8;
+    const px = Math.cos(angle) * radius;
+    const py = Math.sin(angle) * radius;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
   }
+  ctx.closePath();
+  ctx.strokeStyle = "rgba(65, 35, 15, 0.9)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = "#ffc640";
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(0, 0, 1.5, 0, Math.PI * 2);
+  ctx.fillStyle = "#fffbe0";
+  ctx.fill();
   ctx.restore();
 }
 
