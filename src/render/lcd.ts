@@ -574,17 +574,19 @@ function drawSnegurochka(ctx: CanvasRenderingContext2D, visible: boolean, timeMs
   ctx.ellipse(0, 8, 20, 18, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Eyes and smile.
-  ctx.fillStyle = "#1a1a1a";
+  // Rosy cheeks and smile.
+  ctx.fillStyle = "rgba(235, 120, 130, 0.48)";
   ctx.beginPath();
-  ctx.arc(-6.2, 6, 1.7, 0, Math.PI * 2);
-  ctx.arc(6.2, 6, 1.7, 0, Math.PI * 2);
+  ctx.ellipse(-14.5, 17, 3.6, 2.2, 0, 0, Math.PI * 2);
+  ctx.moveTo(18.1, 17);
+  ctx.ellipse(14.5, 17, 3.6, 2.2, 0, 0, Math.PI * 2);
   ctx.fill();
+
   ctx.strokeStyle = "#b45a62";
   ctx.lineWidth = 1.4;
   ctx.lineCap = "round";
   ctx.beginPath();
-  ctx.arc(0, 12.5, 5.2, 0.25, Math.PI - 0.25);
+  ctx.arc(0, 16.8, 4.2, 0.25, Math.PI - 0.25);
   ctx.stroke();
 
   // Kokoshnik.
@@ -606,6 +608,47 @@ function drawSnegurochka(ctx: CanvasRenderingContext2D, visible: boolean, timeMs
   ctx.arc(-8, -12, 1.8, 0, Math.PI * 2);
   ctx.arc(8, -12, 1.8, 0, Math.PI * 2);
   ctx.fill();
+
+  // Large expressive eyes, drawn above the lower edge of the kokoshnik.
+  for (const side of [-1, 1]) {
+    const ex = side * 8.2;
+    const ey = 8.7;
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = "#292036";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(ex, ey, 7.3, 8.6, side * -0.06, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#286c9e";
+    ctx.beginPath();
+    ctx.ellipse(ex - side * 0.7, ey + 0.8, 4.8, 6.1, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#171322";
+    ctx.beginPath();
+    ctx.ellipse(ex - side * 0.7, ey + 0.6, 3.1, 4.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(ex - side * 0.7 - 1.4, ey - 1.8, 1.9, 0, Math.PI * 2);
+    ctx.moveTo(ex - side * 0.7 + 2.4, ey + 3);
+    ctx.arc(ex - side * 0.7 + 1.5, ey + 3, 0.9, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Upper lash line and two outward eyelashes.
+    ctx.strokeStyle = "#292036";
+    ctx.lineWidth = 1.8;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.ellipse(ex, ey, 7.3, 8.6, 0, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.moveTo(ex + side * 5.7, ey - 5.2);
+    ctx.lineTo(ex + side * 9.2, ey - 8.3);
+    ctx.moveTo(ex + side * 7.1, ey - 2.1);
+    ctx.lineTo(ex + side * 10.8, ey - 3.8);
+    ctx.stroke();
+  }
 
   // Braid on the right.
   ctx.strokeStyle = "#c48a3a";
