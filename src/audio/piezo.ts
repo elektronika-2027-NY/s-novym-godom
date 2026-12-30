@@ -318,6 +318,17 @@ export class PiezoAudio {
     this.beep(1568, 0.11, 0.12, "triangle", 0.21);
   }
 
+  /** Short crystalline chime when the player catches a frost bauble. */
+  playFrostCatch(): void {
+    if (!this.sfxEnabled || this.held) return;
+    const notes = [1568, 2093, 2637, 3136];
+    notes.forEach((freq, i) => {
+      const delay = i * 0.05;
+      const duration = i === notes.length - 1 ? 0.19 : 0.15;
+      this.beep(freq, duration, 0.055, i % 2 === 0 ? "sine" : "triangle", delay);
+    });
+  }
+
   bonusJingle(): void {
     this.melody([784, 988, 1174, 1318, 1568], 0.08, 0.08);
   }

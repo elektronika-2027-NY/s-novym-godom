@@ -111,6 +111,7 @@ const engine = new EggEngine({
     onHundred: (milestone) => audio.hundredFanfare(milestone),
     onBonusClear: () => audio.bonusChime(),
     onHalfHeal: () => audio.healBauble(),
+    onFrostCatch: () => audio.playFrostCatch(),
     onGameOver: () => {
       audio.finale();
       persistScores();

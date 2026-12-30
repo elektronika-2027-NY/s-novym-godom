@@ -294,12 +294,20 @@ function drawOrnaments(ctx: CanvasRenderingContext2D, state: GameSnapshot, timeM
       if (!filled) return;
       const point = path[step]!;
       const color = ORNAMENT_COLORS[(chuteIndex * 3 + step) % ORNAMENT_COLORS.length]!;
-      drawBauble(ctx, point.x, point.y, color, timeMs + step * 80);
+      if (state.frostBauble?.chute === chute && state.frostBauble.index === step) {
+        drawFrostBauble(ctx, point.x, point.y, timeMs);
+      } else {
+        drawBauble(ctx, point.x, point.y, color, timeMs + step * 80);
+      }
     });
     if (state.eggInDanger === chute) {
       const drop = DROP_POINTS[chute];
       const color = ORNAMENT_COLORS[(chuteIndex * 3 + 5) % ORNAMENT_COLORS.length]!;
-      drawBauble(ctx, drop.x, drop.y, color, timeMs);
+      if (state.frostBauble?.chute === chute && state.frostBauble.index === 5) {
+        drawFrostBauble(ctx, drop.x, drop.y, timeMs);
+      } else {
+        drawBauble(ctx, drop.x, drop.y, color, timeMs);
+      }
     }
     if (state.catchFlash === chute) {
       const drop = DROP_POINTS[chute];
@@ -314,6 +322,71 @@ function drawOrnaments(ctx: CanvasRenderingContext2D, state: GameSnapshot, timeM
       ctx.restore();
     }
   });
+}
+
+function drawSnowflake(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number): void {
+  ctx.beginPath();
+  for (let i = 0; i < 6; i += 1) {
+    const angle = -Math.PI / 2 + (i * Math.PI) / 3;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + cos * radius, y + sin * radius);
+    const bx = x + cos * radius * 0.62;
+    const by = y + sin * radius * 0.62;
+    for (const side of [-1, 1]) {
+      const branch = angle - side * 0.75;
+      ctx.moveTo(bx, by);
+      ctx.lineTo(bx + Math.cos(branch) * radius * 0.38, by + Math.sin(branch) * radius * 0.38);
+    }
+  }
+  ctx.stroke();
+}
+
+function drawFrostBauble(ctx: CanvasRenderingContext2D, x: number, y: number, timeMs: number): void {
+  const pulse = 0.5 + 0.5 * Math.sin(timeMs / 180);
+  ctx.save();
+  ctx.shadowColor = "#bff4ff";
+  ctx.shadowBlur = 14 + 10 * pulse;
+
+  ctx.strokeStyle = "rgba(225, 250, 255, " + (0.55 + 0.4 * pulse) + ")";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(x, y, BAUBLE_R + 4 + 2 * pulse, 0, Math.PI * 2);
+  ctx.stroke();
+
+  const gradient = ctx.createRadialGradient(x - 5, y - 6, 1, x, y, BAUBLE_R + 1);
+  gradient.addColorStop(0, "#ffffff");
+  gradient.addColorStop(0.35, "#d9f8ff");
+  gradient.addColorStop(0.75, "#8bdcf5");
+  gradient.addColorStop(1, "#c8deeb");
+  ctx.fillStyle = gradient;
+  ctx.beginPath();
+  ctx.arc(x, y, BAUBLE_R + 1, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = "#163c50";
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+
+  ctx.fillStyle = "#e6f4fa";
+  roundRect(ctx, x - 5.4, y - BAUBLE_R - 8.5, 10.8, 9.4, 2);
+  ctx.fill();
+  ctx.strokeStyle = "#31566a";
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  ctx.strokeStyle = "#123f59";
+  ctx.lineWidth = 2.1;
+  ctx.lineCap = "round";
+  drawSnowflake(ctx, x, y, 11);
+
+  ctx.strokeStyle = "rgba(255,255,255," + (0.65 + 0.35 * pulse) + ")";
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.arc(x, y, BAUBLE_R - 2, Math.PI * 1.1, Math.PI * 1.4);
+  ctx.stroke();
+  ctx.restore();
 }
 
 function drawBauble(ctx: CanvasRenderingContext2D, x: number, y: number, color: string, timeMs: number): void {
@@ -677,6 +750,34 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameSnapshot, timeMs: num
   ctx.fillText(state.phase === "idle" ? tr.gameA : modeLabel, 36, 478);
 
   drawSoundIcon(ctx, 704, 474, state.soundOn);
+
+  if (state.phase === "playing" && state.frostSlowLeftMs > 0) {
+    const ending = state.frostSlowLeftMs <= 3000;
+    const blinkOn = !ending || Math.floor((3000 - state.frostSlowLeftMs) / 250) % 2 === 0;
+    if (blinkOn) {
+      const x = 672;
+      const y = 79;
+      ctx.save();
+      ctx.fillStyle = "rgba(18, 45, 58, 0.78)";
+      ctx.strokeStyle = "#bcefff";
+      ctx.lineWidth = 1.5;
+      roundRect(ctx, x - 19, y - 19, 72, 38, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = "#e8fbff";
+      ctx.lineWidth = 2;
+      ctx.lineCap = "round";
+      drawSnowflake(ctx, x, y, 12);
+
+      ctx.fillStyle = "#e8fbff";
+      ctx.font = "800 16px 'Trebuchet MS', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(Math.ceil(state.frostSlowLeftMs / 1000)), x + 32, y + 1);
+      ctx.restore();
+    }
+  }
 }
 
 function drawPhaseBanner(ctx: CanvasRenderingContext2D, state: GameSnapshot, paused: boolean, lang: Lang): void {

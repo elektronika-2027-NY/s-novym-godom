@@ -7,6 +7,7 @@ import {
   nextChute,
   stepCatcher,
   type ChuteId,
+  type FrostBauble,
   type GameKind,
   type GameSnapshot,
   type Phase,
@@ -21,6 +22,7 @@ export interface EngineEvents {
   onHundred?: (milestone: number) => void;
   onBonusClear?: () => void;
   onHalfHeal?: () => void;
+  onFrostCatch?: () => void;
   onGameOver?: () => void;
 }
 
@@ -52,6 +54,10 @@ export class EggEngine {
   crushedSide: Side | null = null;
   santaVisible = false;
   waitLoopMax = 35;
+  missRecoveryLeft = 0;
+  frostBauble: FrostBauble | null = null;
+  frostSlowLeftMs = 0;
+  nextFrostScore = 40;
   spawnedEggCounter = 0;
   maxEggs = 2;
   currentHen: ChuteId = "rightUp";
@@ -105,6 +111,9 @@ export class EggEngine {
       crushedSide: this.crushedSide,
       santaVisible: this.santaVisible,
       waitLoopMax: this.waitLoopMax,
+      frostBauble: this.frostBauble ? { ...this.frostBauble } : null,
+      frostSlowLeftMs: this.frostSlowLeftMs,
+      effectiveWaitLoopMax: this.effectiveWaitLoopMax(),
       spawnedEggCounter: this.spawnedEggCounter,
       maxEggs: this.maxEggs,
       currentHen: this.currentHen,
@@ -164,6 +173,25 @@ export class EggEngine {
     this.bonusMilestone = 0;
     this.bonusElapsed = 0;
     this.dropsOnLastTick = 0;
+    this.missRecoveryLeft = 0;
+    this.frostBauble = null;
+    this.frostSlowLeftMs = 0;
+    this.nextFrostScore = 40 + Math.floor(this.rng() * 31);
+  }
+
+  effectiveWaitLoopMax(): number {
+    const santaBonus = this.santaVisible ? 4 : 0;
+    const missBonus = this.missRecoveryLeft > 0 ? 3 : 0;
+    const frostBonus = this.frostSlowLeftMs > 0 ? 5 : 0;
+    const totalBonus = Math.min(7, santaBonus + missBonus + frostBonus);
+    if (totalBonus === 0) return this.waitLoopMax;
+    return Math.max(this.waitLoopMax, Math.min(36, this.waitLoopMax + totalBonus));
+  }
+
+  private resetTempoRelief(): void {
+    this.missRecoveryLeft = 0;
+    this.frostBauble = null;
+    this.frostSlowLeftMs = 0;
   }
 
   setBasket(position: ChuteId): void {
@@ -199,6 +227,9 @@ export class EggEngine {
     if (!(dtMs > 0)) return;
     if (this.phase !== "idle" && this.phase !== "gameover") {
       this.playElapsedMs += dtMs;
+    }
+    if (this.phase === "playing" && this.frostSlowLeftMs > 0) {
+      this.frostSlowLeftMs = Math.max(0, this.frostSlowLeftMs - dtMs);
     }
     if (this.phase === "playing") {
       if (this.santaVisible) {
@@ -251,6 +282,7 @@ export class EggEngine {
           this.crushedSide = null;
         } else if (isGameOver(this.missCounter, this.halfMiss)) {
           this.phase = "gameover";
+          this.resetTempoRelief();
           this.pauseLeft = GAMEOVER_PAUSE_MS;
           this.events.onGameOver?.();
         } else {
@@ -264,7 +296,7 @@ export class EggEngine {
     if (this.phase !== "playing") return;
 
     this.stepAccum += dtMs;
-    const interval = (this.waitLoopMax + 1) * STEP_FRAME_MS;
+    const interval = (this.effectiveWaitLoopMax() + 1) * STEP_FRAME_MS;
     while (this.stepAccum >= interval && this.phase === "playing") {
       this.stepAccum -= interval;
       this.advanceEggs();
@@ -286,7 +318,7 @@ export class EggEngine {
     this.phase = "playing";
     this.bonusElapsed = 0;
     // Give the player a short grace period: the next egg tick waits at least BONUS_GRACE_MS.
-    const interval = (this.waitLoopMax + 1) * STEP_FRAME_MS;
+    const interval = (this.effectiveWaitLoopMax() + 1) * STEP_FRAME_MS;
     this.stepAccum = Math.min(this.stepAccum, Math.max(0, interval - BONUS_GRACE_MS));
   }
 
@@ -352,6 +384,13 @@ export class EggEngine {
       this.eggInDanger = this.currentHen;
       this.dropsOnLastTick += 1;
     }
+    if (this.frostBauble && this.frostBauble.chute === this.currentHen) {
+      if (this.frostBauble.index === 4 && eggs[4]) {
+        this.frostBauble.index = 5;
+      } else if (this.frostBauble.index < 4) {
+        this.frostBauble.index += 1;
+      }
+    }
     const ticked = eggs.some(Boolean);
     if (ticked) {
       this.events.onChuteTick?.(this.currentHen);
@@ -375,18 +414,32 @@ export class EggEngine {
     this.chutes[target][0] = true;
     this.spawnedEggCounter += 1;
     this.lastSpawnedChute = target;
+    if (this.frostBauble === null && this.frostSlowLeftMs <= 0 && this.score >= this.nextFrostScore) {
+      this.frostBauble = { chute: target, index: 0 };
+      this.nextFrostScore = this.score + 40 + Math.floor(this.rng() * 31);
+    }
     return target;
   }
 
   private tryCatch(): void {
     if (!this.eggInDanger) return;
     if (this.eggInDanger !== this.basket) return;
+    const caughtFrost =
+      this.frostBauble !== null &&
+      this.frostBauble.chute === this.eggInDanger &&
+      this.frostBauble.index === 5;
+    if (this.missRecoveryLeft > 0) this.missRecoveryLeft -= 1;
+    if (caughtFrost) {
+      this.frostBauble = null;
+      this.frostSlowLeftMs = 12000;
+    }
     this.spawnedEggCounter = Math.max(0, this.spawnedEggCounter - 1);
     this.catchFlash = this.eggInDanger;
     this.catchFlashLeft = 180;
     this.eggInDanger = null;
     this.applyScore();
     this.events.onCatch?.();
+    if (caughtFrost) this.events.onFrostCatch?.();
   }
 
   private crushEgg(): void {
@@ -396,6 +449,7 @@ export class EggEngine {
     this.santaWasVisible = this.santaVisible;
     this.eggInDanger = null;
     this.clearEggs();
+    this.missRecoveryLeft = 10;
     this.phase = "miss";
     this.pauseLeft = MISS_PAUSE_MS;
     this.missFlash = 0;
@@ -479,6 +533,7 @@ export class EggEngine {
 
   private clearEggs(): void {
     this.chutes = emptyChutes();
+    this.frostBauble = null;
     this.eggInDanger = null;
     this.spawnedEggCounter = 0;
     this.lastSpawnedChute = null;

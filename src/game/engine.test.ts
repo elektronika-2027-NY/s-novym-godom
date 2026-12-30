@@ -6,6 +6,26 @@ function engine(): EggEngine {
   return new EggEngine({ rng: () => 0.1 });
 }
 
+/** Advance a simulation to its next egg tick, even if a temporary slowdown changes. */
+function advanceOneTick(g: EggEngine): void {
+  const internal = g as unknown as {
+    stepAccum: number;
+    santaTimer: number;
+    santaPending: boolean;
+    santaDelayTimer: number;
+  };
+  const before = g.eggTicks;
+  for (let guard = 0; guard < 10000 && g.eggTicks === before; guard += 1) {
+    if (g.phase !== "playing") return;
+    let remaining = (g.effectiveWaitLoopMax() + 1) * 18 - internal.stepAccum;
+    if (g.frostSlowLeftMs > 0) remaining = Math.min(remaining, g.frostSlowLeftMs);
+    if (g.santaVisible) remaining = Math.min(remaining, Math.max(0, 10000 - internal.santaTimer));
+    else if (internal.santaPending) remaining = Math.min(remaining, Math.max(0, 5000 - internal.santaDelayTimer));
+    if (remaining <= 0) remaining = 0.001;
+    g.update(remaining);
+  }
+}
+
 describe("EggEngine misses", () => {
   it("counts a full miss when Santa is hidden", () => {
     const game = engine();
@@ -756,7 +776,7 @@ describe("EggEngine negative dtMs safety", () => {
 describe("spawning and first-position guard", () => {
   const tick = (g: EggEngine) => {
     const before = g.eggTicks;
-    g.update(18);
+    advanceOneTick(g);
     expect(g.eggTicks).toBe(before + 1);
   };
 
@@ -997,7 +1017,7 @@ describe("spawning and first-position guard", () => {
             tickSpawns.length = 0;
             g.basket = CHUTES[step % CHUTES.length]!;
 
-            g.update((g.waitLoopMax + 1) * 18);
+            advanceOneTick(g);
             expect(g.eggTicks).toBe(tickBefore + 1);
             expect(g.dropsOnLastTick).toBeLessThanOrEqual(1);
             expect(tickSpawns.length).toBeLessThanOrEqual(1);
@@ -1045,16 +1065,16 @@ describe("spawning and first-position guard", () => {
 });
 
 describe("even chute tick sound", () => {
-  function setup(game: "A" | "B", seed = 1) {
+  function setup(game: "A" | "B", seed = 1, baseWait = 0) {
     const heard: ChuteId[] = [];
     const g = new EggEngine({ rng: seededRng(seed), events: { onChuteTick: (chute) => heard.push(chute) } });
     g.start(game);
     g.waitLoopMax = 0;
     const tick = () => {
       heard.length = 0;
-      g.waitLoopMax = 0;
+      g.waitLoopMax = baseWait;
       const before = g.eggTicks;
-      g.update(18);
+      advanceOneTick(g);
       expect(g.eggTicks).toBe(before + 1);
       return [...heard];
     };
@@ -1141,7 +1161,8 @@ describe("even chute tick sound", () => {
       let spawnTicks = 0;
       let moveTicks = 0;
       for (let seed = 1; seed <= 4; seed += 1) {
-        const { g, tick } = setup(game, seed * 7919);
+        // Use a realistic minimum interval so expiring slowdowns do not compress several ticks.
+        const { g, tick } = setup(game, seed * 7919, 12);
         g.debugSetScore(550);
         for (let step = 0; step < 400; step += 1) {
           if (g.phase === "bonus") g.update(BONUS_SCENE_MS + 100);
@@ -1187,7 +1208,7 @@ describe("random spawn chute", () => {
       if (g.phase === "bonus") g.update(BONUS_SCENE_MS + 100);
       expect(g.phase).toBe("playing");
       heard.length = 0;
-      g.update((g.waitLoopMax + 1) * 18);
+      advanceOneTick(g);
       ticksPerStep.push(heard.length);
       expect(g.dropsOnLastTick).toBeLessThanOrEqual(1);
       expect(g.liveChutes().length).toBe(game === "A" ? 4 : 6);
@@ -1258,13 +1279,13 @@ describe("random spawn chute", () => {
     const internal = g as unknown as { lastSpawnedChute: ChuteId | null };
     g.start("B");
     g.waitLoopMax = 0;
-    g.update(18);
+    advanceOneTick(g);
     expect(internal.lastSpawnedChute).not.toBeNull();
     g.debugForceMiss("leftUp");
     expect(internal.lastSpawnedChute).toBeNull();
     g.update(1400);
     g.waitLoopMax = 0;
-    g.update(18);
+    advanceOneTick(g);
     expect(internal.lastSpawnedChute).not.toBeNull();
     g.start("A");
     expect(internal.lastSpawnedChute).toBeNull();
@@ -1295,5 +1316,306 @@ describe("bonus milestone events", () => {
   it("keeps the bonus scene on screen for 4.5 s", () => {
     expect(BONUS_SCENE_MS).toBe(4500);
     expect(BONUS_SKIP_AFTER_MS).toBe(1200);
+  });
+});
+
+
+describe("EggEngine tempo relief", () => {
+  type Internal = {
+    shiftCurrentHen: () => boolean;
+    maybeSpawn: () => ChuteId | null;
+  };
+
+  function catchNormal(g: EggEngine): void {
+    g.phase = "playing";
+    g.eggInDanger = "leftDown";
+    g.basket = "rightUp";
+    g.setBasket("leftDown");
+  }
+
+  function miss(g: EggEngine, santa = false): void {
+    g.phase = "playing";
+    g.debugSetSanta(santa);
+    g.debugForceMiss("leftUp");
+  }
+
+  function checkTick(g: EggEngine, expected: number): void {
+    expect(g.effectiveWaitLoopMax()).toBe(expected);
+    expect(g.snapshot().effectiveWaitLoopMax).toBe(expected);
+  }
+
+  for (const mode of ["A", "B"] as const) {
+    it("slows by 4 while Santa is visible and restores speed afterwards in Game " + mode, () => {
+      const g = engine();
+      g.start(mode);
+      g.waitLoopMax = 20;
+      checkTick(g, 20);
+
+      g.debugSetSanta(true);
+      checkTick(g, 24);
+      g.update(24 * 18);
+      expect(g.eggTicks).toBe(0);
+      g.update(18);
+      expect(g.eggTicks).toBe(1);
+      expect(g.waitLoopMax).toBe(20);
+
+      g.debugSetSanta(false);
+      checkTick(g, 20);
+      expect(g.waitLoopMax).toBe(20);
+    });
+
+    it("recovers gradually for ten catches after a miss in Game " + mode, () => {
+      const g = engine();
+      g.start(mode);
+      g.waitLoopMax = 20;
+      miss(g);
+      expect(g.missRecoveryLeft).toBe(10);
+      g.update(1400);
+      expect(g.phase).toBe("playing");
+      checkTick(g, 23);
+
+      g.setBasket("rightDown");
+      expect(g.missRecoveryLeft).toBe(10);
+
+      for (let caught = 1; caught <= 10; caught += 1) {
+        catchNormal(g);
+        expect(g.missRecoveryLeft).toBe(10 - caught);
+        checkTick(g, caught < 10 ? 23 : 20);
+      }
+      catchNormal(g);
+      expect(g.missRecoveryLeft).toBe(0);
+      expect(g.waitLoopMax).toBe(20);
+
+      miss(g);
+      miss(g);
+      expect(g.missRecoveryLeft).toBe(10);
+      g.start(mode);
+      expect(g.missRecoveryLeft).toBe(0);
+      checkTick(g, 35);
+    });
+
+    it("spawns, moves and catches a frost bauble in Game " + mode, () => {
+      let frosts = 0;
+      const g = new EggEngine({ rng: () => 0.5, events: { onFrostCatch: () => { frosts += 1; } } });
+      const internal = g as unknown as Internal;
+      g.start(mode);
+      g.waitLoopMax = 20;
+
+      const first = g.nextFrostScore;
+      expect(first).toBeGreaterThanOrEqual(40);
+      expect(first).toBeLessThanOrEqual(70);
+      g.debugSetScore(first - 1);
+      internal.maybeSpawn();
+      expect(g.frostBauble).toBeNull();
+
+      g.debugSetScore(first);
+      g.spawnedEggCounter = 0;
+      const chute = internal.maybeSpawn()!;
+      expect(g.frostBauble).toEqual({ chute, index: 0 });
+      const next = g.nextFrostScore;
+      expect(next - first).toBeGreaterThanOrEqual(40);
+      expect(next - first).toBeLessThanOrEqual(70);
+
+      // A different chute does not move the frost bauble.
+      const other = g.liveChutes().find((c) => c !== chute)!;
+      g.currentHen = other;
+      internal.shiftCurrentHen();
+      expect(g.frostBauble).toEqual({ chute, index: 0 });
+
+      for (let index = 1; index <= 4; index += 1) {
+        g.currentHen = chute;
+        internal.shiftCurrentHen();
+        expect(g.frostBauble).toEqual({ chute, index });
+        expect(g.chutes[chute][index]).toBe(true);
+      }
+
+      // A drop point occupied by another chute holds the frost bauble in place.
+      g.eggInDanger = other;
+      g.currentHen = chute;
+      expect(internal.shiftCurrentHen()).toBe(false);
+      expect(g.frostBauble).toEqual({ chute, index: 4 });
+      expect(g.chutes[chute][4]).toBe(true);
+
+      // Catching a normal bauble does not activate the frost effect.
+      g.basket = other === "leftDown" ? "rightUp" : "leftDown";
+      g.setBasket(other);
+      expect(frosts).toBe(0);
+      expect(g.frostSlowLeftMs).toBe(0);
+      expect(g.frostBauble).toEqual({ chute, index: 4 });
+
+      g.currentHen = chute;
+      internal.shiftCurrentHen();
+      expect(g.eggInDanger).toBe(chute);
+      expect(g.snapshot().frostBauble).toEqual({ chute, index: 5 });
+
+      const snapshot = g.snapshot();
+      snapshot.frostBauble!.index = 0;
+      expect(g.frostBauble!.index).toBe(5);
+
+      g.basket = other;
+      g.setBasket(chute);
+      expect(frosts).toBe(1);
+      expect(g.frostBauble).toBeNull();
+      expect(g.frostSlowLeftMs).toBe(12000);
+      expect(g.snapshot().frostSlowLeftMs).toBe(12000);
+      checkTick(g, 25);
+      expect(g.waitLoopMax).toBe(20);
+
+      // No second frost bauble during an active frost effect.
+      g.spawnedEggCounter = 0;
+      g.debugSetScore(next);
+      internal.maybeSpawn();
+      expect(g.frostBauble).toBeNull();
+
+      // Prevent another frost bauble until the timer check is complete.
+      g.nextFrostScore = 9999;
+      // Keep the game from missing while advancing the timer.
+      g.chutes = emptyChutes();
+      g.eggInDanger = null;
+      g.spawnedEggCounter = 0;
+
+      g.phase = "bonus";
+      g.update(1000);
+      expect(g.frostSlowLeftMs).toBe(12000);
+      g.phase = "playing";
+
+      const timers = g as unknown as { stepAccum: number };
+      // Advance in small steps, clearing the board so no miss interrupts the timer.
+      for (let elapsed = 0; elapsed < 11900; elapsed += 100) {
+        g.chutes = emptyChutes();
+        g.eggInDanger = null;
+        g.frostBauble = null;
+        g.spawnedEggCounter = 0;
+        g.update(100);
+      }
+      expect(g.frostSlowLeftMs).toBe(100);
+      checkTick(g, 25);
+      timers.stepAccum = 0;
+      g.update(100);
+      expect(g.frostSlowLeftMs).toBe(0);
+      checkTick(g, 20);
+      expect(g.waitLoopMax).toBe(20);
+    });
+  }
+
+  for (const random of [0, 0.25, 0.5, 0.75, 0.999]) {
+    it("keeps frost baubles at least 40 points apart with random value " + random, () => {
+      const g = new EggEngine({ rng: () => random });
+      const internal = g as unknown as Internal;
+      g.start("B");
+      const first = g.nextFrostScore;
+      expect(first).toBe(40 + Math.floor(random * 31));
+      expect(first).toBeGreaterThanOrEqual(40);
+
+      g.debugSetScore(39);
+      internal.maybeSpawn();
+      expect(g.frostBauble).toBeNull();
+
+      let previous: number | null = null;
+      let count = 0;
+      for (let cycle = 0; cycle < 4; cycle += 1) {
+        const due = g.nextFrostScore;
+        if (previous !== null) expect(due - previous).toBeGreaterThanOrEqual(40);
+
+        g.chutes = emptyChutes();
+        g.spawnedEggCounter = 0;
+        g.eggInDanger = null;
+        g.debugSetScore(due - 1);
+        internal.maybeSpawn();
+        expect(g.frostBauble).toBeNull();
+
+        g.chutes = emptyChutes();
+        g.spawnedEggCounter = 0;
+        g.debugSetScore(due);
+        internal.maybeSpawn();
+        expect(g.frostBauble).not.toBeNull();
+        previous = due;
+        count += 1;
+
+        expect(g.nextFrostScore - due).toBe(40 + Math.floor(random * 31));
+
+        // Missing clears the board frost bauble but preserves an active timer.
+        g.frostSlowLeftMs = 3000;
+        miss(g);
+        expect(g.frostBauble).toBeNull();
+        expect(g.frostSlowLeftMs).toBe(3000);
+        g.frostSlowLeftMs = 0;
+      }
+      expect(count).toBe(4);
+    });
+  }
+
+  it("clears a missed frost bauble and resets relief on game over and restart", () => {
+    const g = engine();
+    g.start("A");
+    g.frostBauble = { chute: "leftUp", index: 5 };
+    g.eggInDanger = "leftUp";
+    g.basket = "rightDown";
+    g.waitLoopMax = 20;
+    g.update(21 * 18);
+    expect(g.phase).toBe("miss");
+    expect(g.frostBauble).toBeNull();
+    expect(g.missRecoveryLeft).toBe(10);
+    expect(g.frostSlowLeftMs).toBe(0);
+
+    g.frostSlowLeftMs = 5000;
+    g.update(200);
+    expect(g.frostSlowLeftMs).toBe(5000);
+
+    g.update(1200);
+    expect(g.phase).toBe("playing");
+    g.missCounter = 3;
+    g.halfMiss = false;
+    miss(g);
+    // Force the maximum penalty regardless of the previous state.
+    g.missCounter = 3;
+    g.halfMiss = false;
+    g.update(1400);
+    expect(g.phase).toBe("gameover");
+    expect(g.missRecoveryLeft).toBe(0);
+    expect(g.frostSlowLeftMs).toBe(0);
+    expect(g.frostBauble).toBeNull();
+
+    g.start("B");
+    g.missRecoveryLeft = 5;
+    g.frostSlowLeftMs = 5000;
+    g.frostBauble = { chute: "rightUp", index: 2 };
+    g.start("A");
+    expect(g.missRecoveryLeft).toBe(0);
+    expect(g.frostSlowLeftMs).toBe(0);
+    expect(g.frostBauble).toBeNull();
+  });
+
+  it("caps combined slowdown at +7 and the effective interval at 36", () => {
+    const g = engine();
+    g.start("A");
+    g.waitLoopMax = 12;
+    g.santaVisible = true;
+    g.missRecoveryLeft = 10;
+    g.frostSlowLeftMs = 12000;
+    checkTick(g, 19);
+
+    g.waitLoopMax = 32;
+    checkTick(g, 36);
+    g.waitLoopMax = 35;
+    checkTick(g, 36);
+    expect(g.waitLoopMax).toBe(35);
+
+    g.phase = "bonus";
+    g.update(BONUS_SCENE_MS);
+    // Use a base interval above the bonus grace period to observe which interval is used.
+    const internal = g as unknown as { stepAccum: number };
+    g.phase = "bonus";
+    g.bonusElapsed = 0;
+    g.waitLoopMax = 35;
+    internal.stepAccum = 5000;
+    g.update(BONUS_SCENE_MS);
+    expect(g.phase).toBe("playing");
+    expect(internal.stepAccum).toBe(Math.max(0, (g.effectiveWaitLoopMax() + 1) * 18 - 700));
+
+    g.santaVisible = false;
+    g.missRecoveryLeft = 0;
+    g.frostSlowLeftMs = 0;
+    checkTick(g, 35);
   });
 });
