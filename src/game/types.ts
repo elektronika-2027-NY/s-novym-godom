@@ -5,6 +5,7 @@ export type GameKind = "A" | "B";
 export type Phase = "idle" | "playing" | "miss" | "gameover" | "bonus";
 export type Side = "left" | "right";
 export type FrostBauble = { chute: ChuteId; index: number };
+export type SpecialBauble = { chute: ChuteId; index: number };
 
 export const GAME_A_STARTER_CHUTES: readonly ChuteId[] = ["leftMid", "leftDown", "rightMid", "rightDown"];
 
@@ -20,6 +21,13 @@ export interface GameSnapshot {
   crushedSide: Side | null;
   santaVisible: boolean;
   reindeerVisible: boolean;
+  snegurochkaVisible: boolean;
+  catSide: Side | null;
+  blizzardActive: boolean;
+  doubleScoreActive: boolean;
+  goldenBauble: SpecialBauble | null;
+  crackerBauble: SpecialBauble | null;
+  crackerPopSide: Side | null;
   waitLoopMax: number;
   frostBauble: FrostBauble | null;
   frostSlowLeftMs: number;

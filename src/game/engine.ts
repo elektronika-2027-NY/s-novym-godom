@@ -8,6 +8,7 @@ import {
   stepCatcher,
   type ChuteId,
   type FrostBauble,
+  type SpecialBauble,
   type GameKind,
   type GameSnapshot,
   type Phase,
@@ -20,6 +21,12 @@ export interface EngineEvents {
   onMissStart?: () => void;
   onSantaPeek?: () => void;
   onReindeerPeek?: () => void;
+  onSnegurochkaPeek?: () => void;
+  onCatPeek?: (side: Side) => void;
+  onBlizzardStart?: () => void;
+  onGoldenCatch?: () => void;
+  onCrackerDodge?: () => void;
+  onCrackerBoom?: () => void;
   onHundred?: (milestone: number) => void;
   onBonusClear?: () => void;
   onHalfHeal?: () => void;
@@ -40,6 +47,16 @@ const REINDEER_MIN_COOLDOWN_MS = 60000;
 const REINDEER_RANDOM_WINDOW_MS = 30000;
 const SANTA_MIN_HIDDEN_MS = 30000;
 const SANTA_RANDOM_WINDOW_MS = 30000;
+const SNEGUROCHKA_VISIBLE_MS = 10000;
+const SNEGUROCHKA_MIN_COOLDOWN_MS = 90000;
+const SNEGUROCHKA_RANDOM_WINDOW_MS = 50000;
+const CAT_VISIBLE_MS = 8000;
+const CAT_MIN_COOLDOWN_MS = 90000;
+const CAT_RANDOM_WINDOW_MS = 50000;
+const BLIZZARD_VISIBLE_MS = 10000;
+const BLIZZARD_MIN_COOLDOWN_MS = 110000;
+const BLIZZARD_RANDOM_WINDOW_MS = 50000;
+const CRACKER_POP_MS = 650;
 const MISS_PAUSE_MS = 1400;
 const GAMEOVER_PAUSE_MS = 5600;
 export const BONUS_SCENE_MS = 4500;
@@ -60,6 +77,21 @@ export class EggEngine {
   reindeerVisible = false;
   private reindeerTimer = 0;
   private reindeerCooldownMs = REINDEER_MIN_COOLDOWN_MS;
+  snegurochkaVisible = false;
+  private snegurochkaTimer = 0;
+  private snegurochkaCooldownMs = SNEGUROCHKA_MIN_COOLDOWN_MS;
+  catSide: Side | null = null;
+  private catTimer = 0;
+  private catCooldownMs = CAT_MIN_COOLDOWN_MS;
+  blizzardActive = false;
+  private blizzardTimer = 0;
+  private blizzardCooldownMs = BLIZZARD_MIN_COOLDOWN_MS;
+  goldenBauble: SpecialBauble | null = null;
+  nextGoldenScore = 50;
+  crackerBauble: SpecialBauble | null = null;
+  nextCrackerScore = 45;
+  crackerPopSide: Side | null = null;
+  private crackerPopLeft = 0;
   waitLoopMax = 35;
   missRecoveryLeft = 0;
   frostBauble: FrostBauble | null = null;
@@ -117,6 +149,13 @@ export class EggEngine {
       crushedSide: this.crushedSide,
       santaVisible: this.santaVisible,
       reindeerVisible: this.reindeerVisible,
+      snegurochkaVisible: this.snegurochkaVisible,
+      catSide: this.catSide,
+      blizzardActive: this.blizzardActive,
+      doubleScoreActive: this.snegurochkaVisible || this.blizzardActive,
+      goldenBauble: this.goldenBauble ? { ...this.goldenBauble } : null,
+      crackerBauble: this.crackerBauble ? { ...this.crackerBauble } : null,
+      crackerPopSide: this.crackerPopSide,
       waitLoopMax: this.waitLoopMax,
       frostBauble: this.frostBauble ? { ...this.frostBauble } : null,
       frostSlowLeftMs: this.frostSlowLeftMs,
@@ -186,6 +225,148 @@ export class EggEngine {
     this.reindeerTimer = 0;
     this.reindeerCooldownMs = this.randomReindeerCooldown();
     this.santaCooldownMs = this.randomSantaCooldown();
+    this.snegurochkaVisible = false;
+    this.snegurochkaTimer = 0;
+    this.snegurochkaCooldownMs = this.randomCooldown(SNEGUROCHKA_MIN_COOLDOWN_MS, SNEGUROCHKA_RANDOM_WINDOW_MS);
+    this.catSide = null;
+    this.catTimer = 0;
+    this.catCooldownMs = this.randomCooldown(CAT_MIN_COOLDOWN_MS, CAT_RANDOM_WINDOW_MS);
+    this.blizzardActive = false;
+    this.blizzardTimer = 0;
+    this.blizzardCooldownMs = this.randomCooldown(BLIZZARD_MIN_COOLDOWN_MS, BLIZZARD_RANDOM_WINDOW_MS);
+    this.goldenBauble = null;
+    this.nextGoldenScore = 50 + Math.floor(this.rng() * 31);
+    this.crackerBauble = null;
+    this.nextCrackerScore = 45 + Math.floor(this.rng() * 36);
+    this.crackerPopSide = null;
+    this.crackerPopLeft = 0;
+  }
+
+  private randomCooldown(minMs: number, windowMs: number): number {
+    return minMs + Math.floor(this.rng() * windowMs);
+  }
+
+  private hasActiveGlobalEvent(): boolean {
+    return this.santaVisible || this.reindeerVisible || this.snegurochkaVisible || this.catSide !== null || this.blizzardActive;
+  }
+
+  private clearGlobalEvents(): void {
+    this.santaVisible = false;
+    this.santaTimer = 0;
+    this.reindeerVisible = false;
+    this.reindeerTimer = 0;
+    this.snegurochkaVisible = false;
+    this.snegurochkaTimer = 0;
+    this.catSide = null;
+    this.catTimer = 0;
+    this.blizzardActive = false;
+    this.blizzardTimer = 0;
+  }
+
+  private updateSnegurochka(dtMs: number): void {
+    if (this.snegurochkaVisible) {
+      this.snegurochkaTimer += dtMs;
+      if (this.snegurochkaTimer >= SNEGUROCHKA_VISIBLE_MS) {
+        this.snegurochkaVisible = false;
+        this.snegurochkaTimer = 0;
+        this.snegurochkaCooldownMs = this.randomCooldown(SNEGUROCHKA_MIN_COOLDOWN_MS, SNEGUROCHKA_RANDOM_WINDOW_MS);
+      }
+      return;
+    }
+    this.snegurochkaTimer += dtMs;
+    if (this.snegurochkaTimer >= this.snegurochkaCooldownMs && !this.hasActiveGlobalEvent()) {
+      this.snegurochkaVisible = true;
+      this.snegurochkaTimer = 0;
+      this.events.onSnegurochkaPeek?.();
+    }
+  }
+
+  private updateCat(dtMs: number): void {
+    if (this.catSide !== null) {
+      this.catTimer += dtMs;
+      if (this.catTimer >= CAT_VISIBLE_MS) {
+        this.catSide = null;
+        this.catTimer = 0;
+        this.catCooldownMs = this.randomCooldown(CAT_MIN_COOLDOWN_MS, CAT_RANDOM_WINDOW_MS);
+      }
+      return;
+    }
+    this.catTimer += dtMs;
+    if (this.catTimer >= this.catCooldownMs && !this.hasActiveGlobalEvent()) {
+      this.catSide = this.rng() < 0.5 ? "left" : "right";
+      this.catTimer = 0;
+      this.events.onCatPeek?.(this.catSide);
+    }
+  }
+
+  private updateBlizzard(dtMs: number): void {
+    if (this.blizzardActive) {
+      this.blizzardTimer += dtMs;
+      if (this.blizzardTimer >= BLIZZARD_VISIBLE_MS) {
+        this.blizzardActive = false;
+        this.blizzardTimer = 0;
+        this.blizzardCooldownMs = this.randomCooldown(BLIZZARD_MIN_COOLDOWN_MS, BLIZZARD_RANDOM_WINDOW_MS);
+      }
+      return;
+    }
+    this.blizzardTimer += dtMs;
+    if (this.blizzardTimer >= this.blizzardCooldownMs && !this.hasActiveGlobalEvent()) {
+      this.blizzardActive = true;
+      this.blizzardTimer = 0;
+      this.events.onBlizzardStart?.();
+    }
+  }
+
+  isCrackerInDanger(): boolean {
+    return (
+      this.crackerBauble !== null &&
+      this.eggInDanger !== null &&
+      this.crackerBauble.chute === this.eggInDanger &&
+      this.crackerBauble.index === 5
+    );
+  }
+
+  private advanceSpecial(special: SpecialBauble | null, eggs: boolean[]): void {
+    if (!special || special.chute !== this.currentHen) return;
+    if (special.index === 4 && eggs[4]) special.index = 5;
+    else if (special.index < 4) special.index += 1;
+  }
+
+  private awardPoints(count: number): void {
+    for (let i = 0; i < count; i += 1) this.applyScore();
+  }
+
+  private dodgeCracker(): void {
+    const chute = this.eggInDanger;
+    if (!chute) return;
+    this.spawnedEggCounter = Math.max(0, this.spawnedEggCounter - 1);
+    const side = chuteSide(chute);
+    this.eggInDanger = null;
+    this.crackerBauble = null;
+    this.crackerPopSide = side;
+    this.crackerPopLeft = CRACKER_POP_MS;
+    this.awardPoints(3);
+    this.events.onCrackerDodge?.();
+  }
+
+  private boomCracker(): void {
+    const chute = this.eggInDanger;
+    if (!chute) return;
+    this.crackerBauble = null;
+    this.eggInDanger = null;
+    this.crushedSide = chuteSide(chute);
+    this.clearEggs();
+    this.phase = "miss";
+    this.pauseLeft = MISS_PAUSE_MS;
+    this.missFlash = 0;
+    if (this.halfMiss) {
+      this.halfMiss = false;
+    } else {
+      this.missCounter += 1;
+      this.halfMiss = true;
+    }
+    this.missRecoveryLeft = 10;
+    this.events.onCrackerBoom?.();
   }
 
   private randomSantaCooldown(): number {
@@ -206,7 +387,7 @@ export class EggEngine {
       }
     } else {
       this.reindeerTimer += dtMs;
-      if (this.reindeerTimer >= this.reindeerCooldownMs && !this.santaVisible) {
+      if (this.reindeerTimer >= this.reindeerCooldownMs && !this.hasActiveGlobalEvent()) {
         this.reindeerVisible = true;
         this.reindeerTimer = 0;
         this.events.onReindeerPeek?.();
@@ -235,6 +416,14 @@ export class EggEngine {
     this.frostSlowLeftMs = 0;
     this.reindeerVisible = false;
     this.reindeerTimer = 0;
+    this.snegurochkaVisible = false;
+    this.snegurochkaTimer = 0;
+    this.catSide = null;
+    this.catTimer = 0;
+    this.blizzardActive = false;
+    this.blizzardTimer = 0;
+    this.crackerPopSide = null;
+    this.crackerPopLeft = 0;
   }
 
   setBasket(position: ChuteId): void {
@@ -270,7 +459,7 @@ export class EggEngine {
         }
       } else {
         this.santaTimer = Math.min(this.santaCooldownMs, this.santaTimer + dtMs);
-        if (this.santaTimer >= this.santaCooldownMs && !this.reindeerVisible) {
+        if (this.santaTimer >= this.santaCooldownMs && !this.hasActiveGlobalEvent()) {
           this.santaVisible = true;
           this.santaTimer = 0;
           this.events.onSantaPeek?.();
@@ -284,6 +473,14 @@ export class EggEngine {
       } else {
         this.updateReindeer(dtMs);
       }
+      this.updateSnegurochka(dtMs);
+      this.updateCat(dtMs);
+      this.updateBlizzard(dtMs);
+    }
+
+    if (this.crackerPopLeft > 0) {
+      this.crackerPopLeft = Math.max(0, this.crackerPopLeft - dtMs);
+      if (this.crackerPopLeft === 0) this.crackerPopSide = null;
     }
 
     if (this.catchFlashLeft > 0) {
@@ -309,6 +506,7 @@ export class EggEngine {
         } else if (isGameOver(this.missCounter, this.halfMiss)) {
           this.phase = "gameover";
           this.resetTempoRelief();
+          this.clearGlobalEvents();
           this.pauseLeft = GAMEOVER_PAUSE_MS;
           this.events.onGameOver?.();
         } else {
@@ -358,10 +556,11 @@ export class EggEngine {
 
   debugSetSanta(visible: boolean): void {
     this.santaVisible = visible;
-    if (visible && this.reindeerVisible) {
+    if (visible) {
       this.reindeerVisible = false;
-      this.reindeerTimer = 0;
-      this.reindeerCooldownMs = this.randomReindeerCooldown();
+      this.snegurochkaVisible = false;
+      this.catSide = null;
+      this.blizzardActive = false;
     }
   }
 
@@ -370,8 +569,46 @@ export class EggEngine {
     this.reindeerTimer = 0;
     if (visible) {
       this.santaVisible = false;
+      this.snegurochkaVisible = false;
+      this.catSide = null;
+      this.blizzardActive = false;
     } else {
       this.reindeerCooldownMs = this.randomReindeerCooldown();
+    }
+  }
+
+  debugSetSnegurochka(visible: boolean): void {
+    if (visible) {
+      this.clearGlobalEvents();
+      this.snegurochkaVisible = true;
+    } else {
+      this.snegurochkaVisible = false;
+      this.snegurochkaTimer = 0;
+      this.snegurochkaCooldownMs = this.randomCooldown(SNEGUROCHKA_MIN_COOLDOWN_MS, SNEGUROCHKA_RANDOM_WINDOW_MS);
+    }
+  }
+
+  debugSetCat(side: Side | null): void {
+    if (side) {
+      this.clearGlobalEvents();
+      this.catSide = side;
+      this.catTimer = 0;
+    } else {
+      this.catSide = null;
+      this.catTimer = 0;
+      this.catCooldownMs = this.randomCooldown(CAT_MIN_COOLDOWN_MS, CAT_RANDOM_WINDOW_MS);
+    }
+  }
+
+  debugSetBlizzard(active: boolean): void {
+    if (active) {
+      this.clearGlobalEvents();
+      this.blizzardActive = true;
+      this.blizzardTimer = 0;
+    } else {
+      this.blizzardActive = false;
+      this.blizzardTimer = 0;
+      this.blizzardCooldownMs = this.randomCooldown(BLIZZARD_MIN_COOLDOWN_MS, BLIZZARD_RANDOM_WINDOW_MS);
     }
   }
 
@@ -390,6 +627,10 @@ export class EggEngine {
     if (this.eggInDanger) {
       // The bauble that reached the drop point on the previous tick is evaluated now.
       this.dropsOnLastTick = 1;
+      if (this.isCrackerInDanger()) {
+        this.dodgeCracker();
+        return;
+      }
       this.crushEgg();
       return;
     }
@@ -432,6 +673,8 @@ export class EggEngine {
         this.frostBauble.index += 1;
       }
     }
+    this.advanceSpecial(this.goldenBauble, eggs);
+    this.advanceSpecial(this.crackerBauble, eggs);
     const ticked = eggs.some(Boolean);
     if (ticked) {
       this.events.onChuteTick?.(this.currentHen);
@@ -444,10 +687,12 @@ export class EggEngine {
   }
 
   private maybeSpawn(): ChuteId | null {
-    if (this.spawnedEggCounter >= this.maxEggs) return null;
+    const limit = this.blizzardActive ? Math.min(8, this.maxEggs + 1) : this.maxEggs;
+    if (this.spawnedEggCounter >= limit) return null;
     if (this.spawnedEggCounter > 0 && !this.randomBit()) return null;
     const pool = this.liveChutes();
-    const eligible = pool.filter((c) => !this.chutes[c][0]);
+    let eligible = pool.filter((c) => !this.chutes[c][0]);
+    if (this.catSide !== null) eligible = eligible.filter((c) => chuteSide(c) === this.catSide);
     if (eligible.length === 0) return null;
     const withoutRepeat = eligible.filter((c) => c !== this.lastSpawnedChute);
     const candidates = withoutRepeat.length > 0 ? withoutRepeat : eligible;
@@ -455,9 +700,20 @@ export class EggEngine {
     this.chutes[target][0] = true;
     this.spawnedEggCounter += 1;
     this.lastSpawnedChute = target;
+    let specialPlaced = false;
     if (this.frostBauble === null && this.frostSlowLeftMs <= 0 && this.score >= this.nextFrostScore) {
       this.frostBauble = { chute: target, index: 0 };
       this.nextFrostScore = this.score + 40 + Math.floor(this.rng() * 31);
+      specialPlaced = true;
+    }
+    if (!specialPlaced && this.goldenBauble === null && this.score >= this.nextGoldenScore) {
+      this.goldenBauble = { chute: target, index: 0 };
+      this.nextGoldenScore = this.score + 50 + Math.floor(this.rng() * 31);
+      specialPlaced = true;
+    }
+    if (!specialPlaced && this.crackerBauble === null && this.score >= this.nextCrackerScore) {
+      this.crackerBauble = { chute: target, index: 0 };
+      this.nextCrackerScore = this.score + 45 + Math.floor(this.rng() * 36);
     }
     return target;
   }
@@ -465,21 +721,37 @@ export class EggEngine {
   private tryCatch(): void {
     if (!this.eggInDanger) return;
     if (this.eggInDanger !== this.basket) return;
+    if (this.isCrackerInDanger()) {
+      this.boomCracker();
+      return;
+    }
     const caughtFrost =
       this.frostBauble !== null &&
       this.frostBauble.chute === this.eggInDanger &&
       this.frostBauble.index === 5;
+    const caughtGolden =
+      this.goldenBauble !== null &&
+      this.goldenBauble.chute === this.eggInDanger &&
+      this.goldenBauble.index === 5;
     if (this.missRecoveryLeft > 0) this.missRecoveryLeft -= 1;
     if (caughtFrost) {
       this.frostBauble = null;
       this.frostSlowLeftMs = 12000;
     }
+    if (caughtGolden) this.goldenBauble = null;
     this.spawnedEggCounter = Math.max(0, this.spawnedEggCounter - 1);
     this.catchFlash = this.eggInDanger;
     this.catchFlashLeft = 180;
     this.eggInDanger = null;
-    this.applyScore();
-    this.events.onCatch?.();
+    if (caughtGolden) {
+      this.awardPoints(5);
+      this.events.onCatch?.();
+      this.events.onGoldenCatch?.();
+    } else {
+      this.applyScore();
+      if (this.snegurochkaVisible || this.blizzardActive) this.applyScore();
+      this.events.onCatch?.();
+    }
     if (caughtFrost) this.events.onFrostCatch?.();
   }
 
@@ -575,13 +847,15 @@ export class EggEngine {
   private clearEggs(): void {
     this.chutes = emptyChutes();
     this.frostBauble = null;
+    this.goldenBauble = null;
+    this.crackerBauble = null;
     this.eggInDanger = null;
     this.spawnedEggCounter = 0;
     this.lastSpawnedChute = null;
   }
 
   private randomBit(): boolean {
-    return this.rng() < 0.375;
+    return this.rng() < (this.blizzardActive ? 0.55 : 0.375);
   }
 
   private randomHen(): ChuteId {

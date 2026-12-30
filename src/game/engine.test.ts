@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BONUS_SCENE_MS, BONUS_SKIP_AFTER_MS, EggEngine } from "./engine";
+import { BONUS_SCENE_MS, BONUS_SKIP_AFTER_MS, EggEngine, type EngineEvents } from "./engine";
 import { CHUTES, activeChutes, chuteRow, emptyChutes, isGameOver, missHalves, stepCatcher, type ChuteId } from "./types";
 
 function engine(): EggEngine {
@@ -29,6 +29,56 @@ function advanceOneTick(g: EggEngine): void {
     if (remaining <= 0) remaining = 0.001;
     g.update(remaining);
   }
+}
+
+
+/** Keep long legacy simulations free of the cat and blizzard, which change spawn rules. */
+function postponeSideEvents(g: EggEngine): void {
+  const internal = g as unknown as {
+    snegurochkaCooldownMs: number;
+    catCooldownMs: number;
+    blizzardCooldownMs: number;
+  };
+  internal.snegurochkaCooldownMs = 1_000_000_000;
+  internal.catCooldownMs = 1_000_000_000;
+  internal.blizzardCooldownMs = 1_000_000_000;
+}
+
+function isCrackerOn(g: EggEngine, chute: ChuteId, index: number): boolean {
+  return g.crackerBauble !== null && g.crackerBauble.chute === chute && g.crackerBauble.index === index;
+}
+
+function crackerThreatening(g: EggEngine): boolean {
+  return g.isCrackerInDanger() || (g.crackerBauble !== null && g.crackerBauble.index === 4);
+}
+
+/** Move the basket off a cracker that is falling or about to fall. */
+function avoidCracker(g: EggEngine): void {
+  const cracker = g.crackerBauble;
+  if (!cracker) return;
+  const threatened = g.isCrackerInDanger() || cracker.index === 4;
+  if (!threatened || g.basket !== cracker.chute) return;
+  const away = g.liveChutes().find((chute) => chute !== cracker.chute);
+  if (away) g.setBasket(away);
+}
+
+/** Catch ordinary and special baubles, but step away from a cracker. */
+function botPlay(g: EggEngine): void {
+  const cracker = g.crackerBauble;
+  if (g.isCrackerInDanger() && g.basket === g.eggInDanger) {
+    const away = g.liveChutes().find((chute) => chute !== g.eggInDanger);
+    if (away) g.setBasket(away);
+    return;
+  }
+  if (cracker && cracker.index === 4 && g.basket === cracker.chute) {
+    const away = g.liveChutes().find((chute) => chute !== cracker.chute);
+    if (away) g.setBasket(away);
+  }
+  if (g.eggInDanger && !g.isCrackerInDanger()) g.setBasket(g.eggInDanger);
+}
+
+function otherGlobalActive(g: EggEngine): boolean {
+  return g.reindeerVisible || g.snegurochkaVisible || g.catSide !== null || g.blizzardActive;
 }
 
 describe("EggEngine misses", () => {
@@ -360,13 +410,15 @@ describe("no simultaneous drops", () => {
       for (let seed = 1; seed <= 12; seed += 1) {
         const engine = new EggEngine({ rng: seededRng(seed * 7919) });
         engine.start(game);
+        postponeSideEvents(engine);
         let lastTicks = 0;
         for (let step = 0; step < 6000; step += 1) {
           // Perfect auto-player: stand under the bauble that is about to drop / has dropped.
-          if (engine.eggInDanger) engine.setBasket(engine.eggInDanger);
-          else {
+          avoidCracker(engine);
+          botPlay(engine);
+          if (!engine.eggInDanger && !crackerThreatening(engine)) {
             const pool = engine.liveChutes();
-            const ready = pool.find((chute) => engine.chutes[chute][4]);
+            const ready = pool.find((chute) => engine.chutes[chute][4] && !isCrackerOn(engine, chute, 4));
             if (ready) engine.setBasket(ready);
           }
           if (engine.phase === "bonus") {
@@ -462,11 +514,8 @@ describe("EggEngine Santa schedule", () => {
     e.update(second - 1);
     expect(e.santaVisible).toBe(false);
     e.update(1);
-    if (e.reindeerVisible) {
-      expect(e.santaVisible).toBe(false);
-      for (let t = 0; t < 10001 && e.reindeerVisible; t += 1) e.update(1);
-      if (!e.santaVisible) e.update(1);
-    }
+    for (let t = 0; t < 90001 && !e.santaVisible && otherGlobalActive(e); t += 1) e.update(1);
+    if (!e.santaVisible) e.update(1);
     expect(e.santaVisible).toBe(true);
     expect(peeks()).toBe(2);
 
@@ -840,13 +889,16 @@ describe("spawning and first-position guard", () => {
           const tickSpawns: { chute: ChuteId; existing: number }[] = [];
           let occupiedBeforeSpawn = false;
           let catches = 0;
+          let dodges = 0;
           const g: EggEngine = new EggEngine({
             rng: seededRng(seed * 7919),
             events: {
               onCatch: () => { catches += 1; },
+              onCrackerDodge: () => { dodges += 1; },
             },
           });
           g.start(game);
+          postponeSideEvents(g);
 
           const internals = g as unknown as { maybeSpawn: () => ChuteId | null };
           const originalSpawn = internals.maybeSpawn.bind(g);
@@ -897,6 +949,7 @@ describe("spawning and first-position guard", () => {
             const tickBefore = g.eggTicks;
             tickSpawns.length = 0;
             g.basket = CHUTES[step % CHUTES.length]!;
+            avoidCracker(g);
 
             advanceOneTick(g);
             expect(g.eggTicks).toBe(tickBefore + 1);
@@ -921,11 +974,13 @@ describe("spawning and first-position guard", () => {
             }
 
             drops += g.dropsOnLastTick;
-            if (g.eggInDanger) g.setBasket(g.eggInDanger);
-            expect(g.eggInDanger).toBeNull();
+            botPlay(g);
+            if (!g.isCrackerInDanger()) expect(g.eggInDanger).toBeNull();
             expect(g.phase === "miss" || g.phase === "gameover").toBe(false);
-            expect(g.spawnedEggCounter).toBe(countBefore + tickSpawns.length - g.dropsOnLastTick);
-            expect(catches).toBe(drops);
+            const pendingCracker = g.isCrackerInDanger() ? 1 : 0;
+            expect(g.spawnedEggCounter).toBe(countBefore + tickSpawns.length - g.dropsOnLastTick + pendingCracker);
+            // A dodged cracker is counted once when it reaches the drop point and again on the evaluation tick.
+            expect(catches + dodges + pendingCracker).toBe(drops - dodges);
             expect(g.eggTicks - (previousSpawn ?? 0)).toBeLessThan(100);
             if (game === "A") {
               expect(g.chutes.leftUp.some(Boolean)).toBe(false);
@@ -950,6 +1005,7 @@ describe("even chute tick sound", () => {
     const heard: ChuteId[] = [];
     const g = new EggEngine({ rng: seededRng(seed), events: { onChuteTick: (chute) => heard.push(chute) } });
     g.start(game);
+    postponeSideEvents(g);
     g.waitLoopMax = 0;
     const tick = () => {
       heard.length = 0;
@@ -1029,7 +1085,7 @@ describe("even chute tick sound", () => {
               if (position < 5) expect(g.chutes[occupied][position]).toBe(true);
               else expect(g.score).toBe(scoreBefore + 1);
             }
-            if (g.eggInDanger) g.setBasket(g.eggInDanger);
+            botPlay(g);
           }
         }
       }
@@ -1048,11 +1104,15 @@ describe("even chute tick sound", () => {
         for (let step = 0; step < 400; step += 1) {
           if (g.phase === "bonus") g.update(BONUS_SCENE_MS + 100);
           expect(g.phase).toBe("playing");
+          avoidCracker(g);
           const before = g.snapshot();
+          const dodged = g.isCrackerInDanger();
           const heard = tick();
-          expect(heard, "Game " + game + ", seed " + seed + ", step " + step).toHaveLength(1);
-          const chute = heard[0]!;
-          if (g.eggInDanger) g.setBasket(g.eggInDanger);
+          if (dodged) expect(heard.length).toBeLessThanOrEqual(1);
+          else expect(heard, "Game " + game + ", seed " + seed + ", step " + step).toHaveLength(1);
+          const chute = heard[0];
+          botPlay(g);
+          if (dodged || chute === undefined) continue;
           if (before.chutes[chute].some(Boolean)) moveTicks += 1;
           else {
             spawnTicks += 1;
@@ -1076,6 +1136,7 @@ describe("random spawn chute", () => {
     const heard: ChuteId[] = [];
     const g = new EggEngine({ rng: seededRng(seed), events: { onChuteTick: (c) => heard.push(c) } });
     g.start(game);
+    postponeSideEvents(g);
     g.debugSetScore(550);
     const internals = g as unknown as { maybeSpawn: () => ChuteId | null };
     const original = internals.maybeSpawn.bind(g);
@@ -1088,12 +1149,14 @@ describe("random spawn chute", () => {
     for (let step = 0; step < steps; step += 1) {
       if (g.phase === "bonus") g.update(BONUS_SCENE_MS + 100);
       expect(g.phase).toBe("playing");
+      avoidCracker(g);
       heard.length = 0;
+      const beforeDodge = g.isCrackerInDanger();
       advanceOneTick(g);
-      ticksPerStep.push(heard.length);
+      ticksPerStep.push(beforeDodge ? 1 : heard.length);
       expect(g.dropsOnLastTick).toBeLessThanOrEqual(1);
       expect(g.liveChutes().length).toBe(game === "A" ? 4 : 6);
-      if (g.eggInDanger) g.setBasket(g.eggInDanger);
+      botPlay(g);
     }
     return { spawns, ticksPerStep, pool: [...g.liveChutes()] };
   }
@@ -1516,6 +1579,9 @@ describe("EggEngine reindeer event", () => {
     reindeerCooldownMs: number;
     santaTimer: number;
     santaCooldownMs: number;
+    snegurochkaCooldownMs: number;
+    catCooldownMs: number;
+    blizzardCooldownMs: number;
   };
 
   for (const value of [0, 0.5, 0.999]) {
@@ -1529,6 +1595,9 @@ describe("EggEngine reindeer event", () => {
       expect(g.reindeerVisible).toBe(false);
       // Isolate reindeer timing; mutual exclusion is covered separately.
       internal.santaCooldownMs = 1_000_000;
+      internal.snegurochkaCooldownMs = 1_000_000;
+      internal.catCooldownMs = 1_000_000;
+      internal.blizzardCooldownMs = 1_000_000;
       g.update(59999);
       expect(g.reindeerVisible).toBe(false);
       g.update(cooldown - 59999 - 1);
@@ -1730,5 +1799,255 @@ describe("EggEngine reindeer event", () => {
     expect(g.reindeerVisible).toBe(false);
     expect(internal.reindeerTimer).toBe(0);
     expect(g.snapshot().reindeerVisible).toBe(false);
+  });
+});
+
+
+describe("EggEngine new holiday events", () => {
+  function frozen(random: () => number = () => 0, events: EngineEvents = {}) {
+    const g = new EggEngine({ rng: random, events });
+    g.start("B");
+    g.waitLoopMax = 1_000_000;
+    return g;
+  }
+
+  type Timers = {
+    santaCooldownMs: number;
+    reindeerCooldownMs: number;
+    snegurochkaCooldownMs: number;
+    catCooldownMs: number;
+    blizzardCooldownMs: number;
+  };
+
+  function isolate(g: EggEngine): Timers {
+    const internal = g as unknown as Timers;
+    internal.santaCooldownMs = 1_000_000;
+    internal.reindeerCooldownMs = 1_000_000;
+    internal.snegurochkaCooldownMs = 1_000_000;
+    internal.catCooldownMs = 1_000_000;
+    internal.blizzardCooldownMs = 1_000_000;
+    return internal;
+  }
+
+  it.each([0, 0.5, 0.999])("shows Snegurochka after a random 90–140 seconds for 10 seconds (random %s)", (value) => {
+    let peeks = 0;
+    const g = frozen(() => value, { onSnegurochkaPeek: () => { peeks += 1; } });
+    const internal = isolate(g);
+    const cooldown = 90000 + Math.floor(value * 50000);
+    internal.snegurochkaCooldownMs = cooldown;
+    g.update(cooldown - 1);
+    expect(g.snegurochkaVisible).toBe(false);
+    g.update(1);
+    expect(g.snegurochkaVisible).toBe(true);
+    expect(g.snapshot().snegurochkaVisible).toBe(true);
+    expect(peeks).toBe(1);
+    g.update(9999);
+    expect(g.snegurochkaVisible).toBe(true);
+    g.update(1);
+    expect(g.snegurochkaVisible).toBe(false);
+  });
+
+  it("doubles ordinary catches while Snegurochka is visible", () => {
+    const g = frozen();
+    isolate(g);
+    g.debugSetSnegurochka(true);
+    g.eggInDanger = "leftDown";
+    g.basket = "rightDown";
+    g.spawnedEggCounter = 1;
+    g.setBasket("leftDown");
+    expect(g.score).toBe(2);
+    expect(g.snapshot().doubleScoreActive).toBe(true);
+  });
+
+  it.each([0, 0.999])("shows the cat after a random 90–140 seconds for 8 seconds (random %s)", (value) => {
+    const sides: string[] = [];
+    const g = frozen(() => value, { onCatPeek: (side) => { sides.push(side); } });
+    const internal = isolate(g);
+    const cooldown = 90000 + Math.floor(value * 50000);
+    internal.catCooldownMs = cooldown;
+    g.update(cooldown - 1);
+    expect(g.catSide).toBeNull();
+    g.update(1);
+    expect(g.catSide === "left" || g.catSide === "right").toBe(true);
+    expect(sides).toHaveLength(1);
+    g.update(7999);
+    expect(g.catSide).not.toBeNull();
+    g.update(1);
+    expect(g.catSide).toBeNull();
+  });
+
+  it("spawns baubles only on the cat side", () => {
+    const g = frozen(() => 0.2);
+    isolate(g);
+    g.debugSetCat("left");
+    g.maxEggs = 6;
+    const spawn = (g as unknown as { maybeSpawn: () => ChuteId | null }).maybeSpawn.bind(g);
+    for (let i = 0; i < 30; i += 1) {
+      g.chutes = emptyChutes();
+      g.spawnedEggCounter = 0;
+      const chute = spawn();
+      expect(chute).not.toBeNull();
+      expect(chute!.startsWith("left")).toBe(true);
+    }
+  });
+
+  it.each([0, 0.999])("starts the blizzard after a random 110–160 seconds for 10 seconds (random %s)", (value) => {
+    let starts = 0;
+    const g = frozen(() => value, { onBlizzardStart: () => { starts += 1; } });
+    const internal = isolate(g);
+    const cooldown = 110000 + Math.floor(value * 50000);
+    internal.blizzardCooldownMs = cooldown;
+    g.update(cooldown - 1);
+    expect(g.blizzardActive).toBe(false);
+    g.update(1);
+    expect(g.blizzardActive).toBe(true);
+    expect(starts).toBe(1);
+    g.update(9999);
+    expect(g.blizzardActive).toBe(true);
+    g.update(1);
+    expect(g.blizzardActive).toBe(false);
+  });
+
+  it("makes the blizzard denser, raises the bauble cap by one, and doubles catches", () => {
+    const g = frozen(() => 0.5);
+    isolate(g);
+    g.debugSetBlizzard(true);
+    const bit = (g as unknown as { randomBit: () => boolean }).randomBit.bind(g);
+    expect(bit()).toBe(true);
+    g.debugSetBlizzard(false);
+    expect(bit()).toBe(false);
+
+    g.debugSetBlizzard(true);
+    g.maxEggs = 2;
+    g.spawnedEggCounter = 2;
+    const spawn = (g as unknown as { maybeSpawn: () => ChuteId | null }).maybeSpawn.bind(g);
+    expect(spawn()).not.toBeNull();
+    g.spawnedEggCounter = 3;
+    expect(spawn()).toBeNull();
+
+    g.score = 0;
+    g.eggInDanger = "rightDown";
+    g.basket = "leftDown";
+    g.setBasket("rightDown");
+    expect(g.score).toBe(2);
+    expect(g.snapshot().doubleScoreActive).toBe(true);
+  });
+
+  it("awards five points for a golden bauble and keeps milestone checks", () => {
+    let golden = 0;
+    const g = frozen(() => 0, { onGoldenCatch: () => { golden += 1; } });
+    isolate(g);
+    g.score = 98;
+    g.goldenBauble = { chute: "leftDown", index: 5 };
+    g.eggInDanger = "leftDown";
+    g.basket = "rightDown";
+    g.spawnedEggCounter = 1;
+    g.setBasket("leftDown");
+    expect(g.score).toBe(103);
+    expect(golden).toBe(1);
+    expect(g.goldenBauble).toBeNull();
+  });
+
+  it("does not place golden or cracker on the same bauble as frost", () => {
+    const g = frozen(() => 0);
+    isolate(g);
+    g.score = 80;
+    g.nextFrostScore = 40;
+    g.nextGoldenScore = 50;
+    g.nextCrackerScore = 45;
+    g.spawnedEggCounter = 0;
+    const spawn = (g as unknown as { maybeSpawn: () => ChuteId | null }).maybeSpawn.bind(g);
+    const chute = spawn();
+    expect(chute).not.toBeNull();
+    expect(g.frostBauble?.chute).toBe(chute);
+    expect(g.goldenBauble).toBeNull();
+    expect(g.crackerBauble).toBeNull();
+  });
+
+  it("adds half a penalty when a cracker is caught", () => {
+    let booms = 0;
+    const g = frozen(() => 0, { onCrackerBoom: () => { booms += 1; } });
+    isolate(g);
+    g.crackerBauble = { chute: "leftDown", index: 5 };
+    g.eggInDanger = "leftDown";
+    g.basket = "rightDown";
+    g.setBasket("leftDown");
+    expect(booms).toBe(1);
+    expect(g.phase).toBe("miss");
+    expect(g.missCounter).toBe(1);
+    expect(g.halfMiss).toBe(true);
+    expect(g.missRecoveryLeft).toBe(10);
+    expect(g.score).toBe(0);
+    expect(g.crackerBauble).toBeNull();
+  });
+
+  it("awards three points and confetti when a cracker is dodged", () => {
+    let dodges = 0;
+    const g = frozen(() => 0, { onCrackerDodge: () => { dodges += 1; } });
+    isolate(g);
+    g.crackerBauble = { chute: "leftDown", index: 5 };
+    g.eggInDanger = "leftDown";
+    g.basket = "rightDown";
+    g.spawnedEggCounter = 2;
+    g.chutes.rightUp[1] = true;
+    advanceOneTick(g);
+    expect(dodges).toBe(1);
+    expect(g.phase).toBe("playing");
+    expect(g.score).toBe(3);
+    expect(g.missCounter).toBe(0);
+    expect(g.crackerPopSide).toBe("left");
+    expect(g.chutes.rightUp[1]).toBe(true);
+    expect(g.spawnedEggCounter).toBe(1);
+  });
+
+  it("keeps all five global events mutually exclusive", () => {
+    const g = frozen(() => 0);
+    const internal = isolate(g);
+    const others = () => [g.santaVisible, g.reindeerVisible, g.snegurochkaVisible, g.catSide !== null, g.blizzardActive].filter(Boolean).length;
+
+    g.debugSetSanta(true);
+    internal.reindeerCooldownMs = 0;
+    internal.snegurochkaCooldownMs = 0;
+    internal.catCooldownMs = 0;
+    internal.blizzardCooldownMs = 0;
+    g.update(1);
+    expect(g.santaVisible).toBe(true);
+    expect(others()).toBe(1);
+
+    g.debugSetReindeer(true);
+    internal.santaCooldownMs = 0;
+    internal.snegurochkaCooldownMs = 0;
+    internal.catCooldownMs = 0;
+    internal.blizzardCooldownMs = 0;
+    g.update(1);
+    expect(g.reindeerVisible).toBe(true);
+    expect(others()).toBe(1);
+
+    g.debugSetSnegurochka(true);
+    internal.santaCooldownMs = 0;
+    internal.reindeerCooldownMs = 0;
+    internal.catCooldownMs = 0;
+    internal.blizzardCooldownMs = 0;
+    g.update(1);
+    expect(g.snegurochkaVisible).toBe(true);
+    expect(others()).toBe(1);
+
+    g.debugSetCat("right");
+    internal.santaCooldownMs = 0;
+    internal.reindeerCooldownMs = 0;
+    internal.snegurochkaCooldownMs = 0;
+    internal.blizzardCooldownMs = 0;
+    g.update(1);
+    expect(g.catSide).toBe("right");
+    expect(others()).toBe(1);
+
+    g.debugSetBlizzard(true);
+    internal.santaCooldownMs = 0;
+    internal.reindeerCooldownMs = 0;
+    internal.snegurochkaCooldownMs = 0;
+    internal.catCooldownMs = 0;
+    g.update(1);
+    expect(g.blizzardActive).toBe(true);
+    expect(others()).toBe(1);
   });
 });

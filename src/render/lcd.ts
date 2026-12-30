@@ -121,14 +121,20 @@ export function drawLcd(
 
   const reindeerShown = state.reindeerVisible && !state.santaVisible &&
     state.phase !== "idle" && state.phase !== "gameover";
-  const santaShown = !reindeerShown &&
+  const snegurochkaShown = state.snegurochkaVisible && !state.santaVisible && !state.reindeerVisible &&
+    state.phase !== "idle" && state.phase !== "gameover";
+  const santaShown = !reindeerShown && !snegurochkaShown &&
     (state.phase === "idle" || state.phase === "gameover" || state.santaVisible);
   drawSanta(ctx, santaShown, timeMs);
   drawReindeer(ctx, reindeerShown, timeMs);
+  drawSnegurochka(ctx, snegurochkaShown, timeMs);
+  if (state.blizzardActive && state.phase !== "idle" && state.phase !== "gameover") drawBlizzard(ctx, timeMs);
   drawCharacter(ctx, state, face, timeMs);
+  if (state.catSide && state.phase !== "idle" && state.phase !== "gameover") drawCat(ctx, state.catSide, timeMs);
   // Branch baubles stay above the stocking and arm so every chute remains readable.
   drawOrnaments(ctx, state, timeMs);
   drawMissShatter(ctx, state);
+  drawCrackerConfetti(ctx, state, timeMs);
   drawHud(ctx, state, timeMs, lang);
   drawPhaseBanner(ctx, state, paused, lang);
   if (state.phase === "bonus") drawBonusScene(ctx, state, face, lang);
@@ -486,6 +492,10 @@ function drawOrnaments(ctx: CanvasRenderingContext2D, state: GameSnapshot, timeM
       const color = ORNAMENT_COLORS[(chuteIndex * 3 + step) % ORNAMENT_COLORS.length]!;
       if (state.frostBauble?.chute === chute && state.frostBauble.index === step) {
         drawFrostBauble(ctx, point.x, point.y, timeMs);
+      } else if (state.goldenBauble?.chute === chute && state.goldenBauble.index === step) {
+        drawGoldenBauble(ctx, point.x, point.y, timeMs);
+      } else if (state.crackerBauble?.chute === chute && state.crackerBauble.index === step) {
+        drawCrackerBauble(ctx, point.x, point.y, timeMs);
       } else {
         drawBauble(ctx, point.x, point.y, color, timeMs + step * 80);
       }
@@ -495,6 +505,10 @@ function drawOrnaments(ctx: CanvasRenderingContext2D, state: GameSnapshot, timeM
       const color = ORNAMENT_COLORS[(chuteIndex * 3 + 5) % ORNAMENT_COLORS.length]!;
       if (state.frostBauble?.chute === chute && state.frostBauble.index === 5) {
         drawFrostBauble(ctx, drop.x, drop.y, timeMs);
+      } else if (state.goldenBauble?.chute === chute && state.goldenBauble.index === 5) {
+        drawGoldenBauble(ctx, drop.x, drop.y, timeMs);
+      } else if (state.crackerBauble?.chute === chute && state.crackerBauble.index === 5) {
+        drawCrackerBauble(ctx, drop.x, drop.y, timeMs);
       } else {
         drawBauble(ctx, drop.x, drop.y, color, timeMs);
       }
@@ -531,6 +545,278 @@ function drawSnowflake(ctx: CanvasRenderingContext2D, x: number, y: number, radi
     }
   }
   ctx.stroke();
+}
+
+
+function drawSnegurochka(ctx: CanvasRenderingContext2D, visible: boolean, timeMs: number): void {
+  if (!visible) return;
+  const bob = Math.sin(timeMs / 260) * 0.7;
+  ctx.save();
+  ctx.translate(34, 48 + bob);
+  ctx.scale(0.78, 0.78);
+
+  // Pale blue coat.
+  ctx.fillStyle = "#7ec8ef";
+  ctx.beginPath();
+  ctx.moveTo(-28, 34);
+  ctx.quadraticCurveTo(-34, 54, -14, 58);
+  ctx.lineTo(14, 58);
+  ctx.quadraticCurveTo(34, 54, 28, 34);
+  ctx.quadraticCurveTo(0, 42, -28, 34);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#f7fbff";
+  ctx.fillRect(-3.2, 36, 6.4, 22);
+
+  // Face.
+  ctx.fillStyle = FACE_PEACH;
+  ctx.beginPath();
+  ctx.ellipse(0, 8, 20, 18, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Eyes and smile.
+  ctx.fillStyle = "#1a1a1a";
+  ctx.beginPath();
+  ctx.arc(-6.2, 6, 1.7, 0, Math.PI * 2);
+  ctx.arc(6.2, 6, 1.7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#b45a62";
+  ctx.lineWidth = 1.4;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.arc(0, 12.5, 5.2, 0.25, Math.PI - 0.25);
+  ctx.stroke();
+
+  // Kokoshnik.
+  ctx.fillStyle = "#d01828";
+  ctx.beginPath();
+  ctx.moveTo(-22, 0);
+  ctx.quadraticCurveTo(-18, -28, 0, -32);
+  ctx.quadraticCurveTo(18, -28, 22, 0);
+  ctx.quadraticCurveTo(0, -8, -22, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#f4f4f4";
+  ctx.beginPath();
+  ctx.ellipse(0, -1, 23, 5.4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffe27a";
+  ctx.beginPath();
+  ctx.arc(0, -16, 2.4, 0, Math.PI * 2);
+  ctx.arc(-8, -12, 1.8, 0, Math.PI * 2);
+  ctx.arc(8, -12, 1.8, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Braid on the right.
+  ctx.strokeStyle = "#c48a3a";
+  ctx.lineWidth = 4.2;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(16, 6);
+  ctx.quadraticCurveTo(28, 18, 22, 36);
+  ctx.quadraticCurveTo(18, 46, 24, 54);
+  ctx.stroke();
+  ctx.fillStyle = "#e23b4a";
+  ctx.beginPath();
+  ctx.arc(24, 55, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawCat(ctx: CanvasRenderingContext2D, side: "left" | "right", timeMs: number): void {
+  const sway = Math.sin(timeMs / 160) * 3.2;
+  const x = side === "left" ? 188 : 728;
+  const y = 412;
+  ctx.save();
+  ctx.translate(x + (side === "left" ? sway : -sway), y);
+  if (side === "right") ctx.scale(-1, 1);
+
+  // Tail.
+  ctx.strokeStyle = "#3a2a22";
+  ctx.lineWidth = 5;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(-16, 10);
+  ctx.quadraticCurveTo(-34, 4, -30, -12 + sway * 0.4);
+  ctx.stroke();
+
+  // Body.
+  ctx.fillStyle = "#4a3428";
+  ctx.beginPath();
+  ctx.ellipse(0, 12, 16, 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Head.
+  ctx.beginPath();
+  ctx.ellipse(4, -6, 13, 11, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Ears.
+  ctx.beginPath();
+  ctx.moveTo(-4, -12);
+  ctx.lineTo(-8, -26);
+  ctx.lineTo(2, -16);
+  ctx.closePath();
+  ctx.moveTo(8, -14);
+  ctx.lineTo(16, -26);
+  ctx.lineTo(16, -12);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#e7a0a8";
+  ctx.beginPath();
+  ctx.moveTo(-3, -14);
+  ctx.lineTo(-6, -22);
+  ctx.lineTo(1, -16);
+  ctx.closePath();
+  ctx.fill();
+
+  // Eyes.
+  ctx.fillStyle = "#f4e27a";
+  ctx.beginPath();
+  ctx.ellipse(0, -6, 3.2, 3.6, 0, 0, Math.PI * 2);
+  ctx.ellipse(9, -6, 3.2, 3.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#1a1a1a";
+  ctx.beginPath();
+  ctx.ellipse(0.6, -5.6, 1.2, 2.4, 0, 0, Math.PI * 2);
+  ctx.ellipse(9.6, -5.6, 1.2, 2.4, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Whiskers.
+  ctx.strokeStyle = "#f2efe6";
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(2, -1);
+  ctx.lineTo(-12, -3);
+  ctx.moveTo(2, 1);
+  ctx.lineTo(-12, 3);
+  ctx.moveTo(12, -1);
+  ctx.lineTo(26, -4);
+  ctx.moveTo(12, 1);
+  ctx.lineTo(26, 3);
+  ctx.stroke();
+
+  // Raised paw.
+  ctx.fillStyle = "#4a3428";
+  ctx.beginPath();
+  ctx.ellipse(16, 2 + sway * 0.3, 5, 7, -0.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawBlizzard(ctx: CanvasRenderingContext2D, timeMs: number): void {
+  ctx.save();
+  ctx.strokeStyle = "rgba(70, 130, 165, 0.42)";
+  ctx.fillStyle = "rgba(90, 145, 175, 0.28)";
+  ctx.lineWidth = 1.1;
+  ctx.lineCap = "round";
+  for (let i = 0; i < 22; i += 1) {
+    const drift = (timeMs / 18 + i * 37) % (LCD_H + 40);
+    const x = (i * 97 + Math.sin(timeMs / 500 + i) * 18 + 40) % LCD_W;
+    const y = drift - 20;
+    const r = 2.2 + (i % 3) * 0.7;
+    ctx.beginPath();
+    for (let arm = 0; arm < 6; arm += 1) {
+      const a = (Math.PI / 3) * arm + timeMs / 900;
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawGoldenBauble(ctx: CanvasRenderingContext2D, x: number, y: number, timeMs: number): void {
+  const pulse = 0.5 + 0.5 * Math.sin(timeMs / 140);
+  ctx.save();
+  ctx.shadowColor = "#ffd24a";
+  ctx.shadowBlur = 16 + 8 * pulse;
+  const gradient = ctx.createRadialGradient(x - 5, y - 6, 1, x, y, BAUBLE_R + 1);
+  gradient.addColorStop(0, "#fff6c8");
+  gradient.addColorStop(0.4, "#ffd24a");
+  gradient.addColorStop(1, "#c98412");
+  ctx.fillStyle = gradient;
+  ctx.beginPath();
+  ctx.arc(x, y, BAUBLE_R + 1, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = "#7a4a08";
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+  ctx.fillStyle = "#ffe9a0";
+  roundRect(ctx, x - 5.4, y - BAUBLE_R - 8.5, 10.8, 9.4, 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#fff8dc";
+  ctx.beginPath();
+  for (let i = 0; i < 10; i += 1) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const r = i % 2 === 0 ? 7.2 : 3.2;
+    const px = x + Math.cos(a) * r;
+    const py = y + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawCrackerBauble(ctx: CanvasRenderingContext2D, x: number, y: number, timeMs: number): void {
+  const spark = Math.floor(timeMs / 120) % 2 === 0;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(-0.55);
+  ctx.fillStyle = "#f4f0e4";
+  roundRect(ctx, -16, -6, 32, 12, 3);
+  ctx.fill();
+  ctx.strokeStyle = "#3a2418";
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  const stripes = ["#e23b4a", "#2f9a3a", "#e23b4a", "#2f9a3a"];
+  stripes.forEach((color, i) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(-12 + i * 6.2, -5.2, 3.2, 10.4);
+  });
+  ctx.fillStyle = "#d8b15a";
+  ctx.fillRect(-18.5, -4.2, 3.2, 8.4);
+  ctx.fillRect(15.3, -4.2, 3.2, 8.4);
+  ctx.strokeStyle = "#6a4a22";
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(18, 0);
+  ctx.quadraticCurveTo(24, -4, 26, -9);
+  ctx.stroke();
+  if (spark) {
+    ctx.fillStyle = "#ffe27a";
+    ctx.beginPath();
+    ctx.arc(27, -11, 2.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawCrackerConfetti(ctx: CanvasRenderingContext2D, state: GameSnapshot, timeMs: number): void {
+  if (!state.crackerPopSide) return;
+  const originX = state.crackerPopSide === "left" ? 150 : 640;
+  const originY = 430;
+  const colors = ["#ff4d6a", "#ffe14d", "#3dff78", "#3db7ff", "#ff9a32", "#ffffff"];
+  ctx.save();
+  for (let i = 0; i < 16; i += 1) {
+    const angle = -Math.PI * 0.15 - (i / 16) * Math.PI * 0.7;
+    const dist = 10 + ((timeMs / 8 + i * 11) % 46);
+    const x = originX + Math.cos(angle) * dist * (state.crackerPopSide === "left" ? 1 : -1);
+    const y = originY + Math.sin(angle) * dist + ((timeMs / 30 + i) % 8);
+    ctx.fillStyle = colors[i % colors.length]!;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(i + timeMs / 180);
+    ctx.fillRect(-2.2, -1.2, 4.4, 2.4);
+    ctx.restore();
+  }
+  ctx.restore();
 }
 
 function drawFrostBauble(ctx: CanvasRenderingContext2D, x: number, y: number, timeMs: number): void {
@@ -940,6 +1226,24 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameSnapshot, timeMs: num
   ctx.fillText(state.phase === "idle" ? tr.gameA : modeLabel, 36, 478);
 
   drawSoundIcon(ctx, 704, 474, state.soundOn);
+
+  if (state.phase === "playing" && state.doubleScoreActive) {
+    const x = 456;
+    const y = 78;
+    ctx.save();
+    ctx.fillStyle = "rgba(70, 42, 8, 0.82)";
+    ctx.strokeStyle = "#ffd56a";
+    ctx.lineWidth = 1.5;
+    roundRect(ctx, x - 18, y - 14, 36, 28, 7);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#ffe7a3";
+    ctx.font = "800 16px 'Trebuchet MS', sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("×2", x, y + 1);
+    ctx.restore();
+  }
 
   if (state.phase === "playing" && state.frostSlowLeftMs > 0) {
     const ending = state.frostSlowLeftMs <= 3000;

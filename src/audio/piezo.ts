@@ -358,6 +358,106 @@ export class PiezoAudio {
     this.beep(2794, 0.07, 0.045, "triangle", 0.41);
   }
 
+  /** Gentle fairy-tale bell chime for Snegurochka. */
+  playSnegurochkaPeek(): void {
+    if (!this.sfxEnabled || this.held) return;
+    const notes = [1318, 1568, 1760, 2093, 1760, 2349];
+    notes.forEach((freq, i) => {
+      this.beep(freq, 0.16, 0.045, i % 2 === 0 ? "sine" : "triangle", i * 0.07);
+    });
+  }
+
+  /** Playful 8-bit meow: pitch slides up, then down. */
+  playCatPeek(): void {
+    if (!this.sfxEnabled || this.held) return;
+    const ctx = this.ensure();
+    const t0 = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const amp = ctx.createGain();
+    osc.type = "square";
+    osc.frequency.setValueAtTime(420, t0);
+    osc.frequency.exponentialRampToValueAtTime(780, t0 + 0.12);
+    osc.frequency.exponentialRampToValueAtTime(360, t0 + 0.34);
+    amp.gain.setValueAtTime(0.0001, t0);
+    amp.gain.exponentialRampToValueAtTime(0.07, t0 + 0.02);
+    amp.gain.exponentialRampToValueAtTime(0.05, t0 + 0.16);
+    amp.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.36);
+    osc.connect(amp);
+    amp.connect(ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + 0.38);
+  }
+
+  /** Soft frosty gust: filtered noise plus a light bell. */
+  playBlizzardStart(): void {
+    if (!this.sfxEnabled || this.held) return;
+    const ctx = this.ensure();
+    const t0 = ctx.currentTime;
+    const length = Math.floor(ctx.sampleRate * 0.42);
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i += 1) data[i] = Math.random() * 2 - 1;
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(900, t0);
+    filter.frequency.exponentialRampToValueAtTime(1800, t0 + 0.22);
+    filter.frequency.exponentialRampToValueAtTime(700, t0 + 0.4);
+    filter.Q.value = 0.8;
+    const amp = ctx.createGain();
+    amp.gain.setValueAtTime(0.0001, t0);
+    amp.gain.exponentialRampToValueAtTime(0.06, t0 + 0.06);
+    amp.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.42);
+    noise.connect(filter);
+    filter.connect(amp);
+    amp.connect(ctx.destination);
+    noise.start(t0);
+    noise.stop(t0 + 0.44);
+    this.beep(2093, 0.18, 0.03, "sine", 0.08);
+    this.beep(2637, 0.16, 0.025, "triangle", 0.16);
+  }
+
+  /** Happy golden coin / short fanfare for +5. */
+  playGoldenCatch(): void {
+    if (!this.sfxEnabled || this.held) return;
+    this.beep(988, 0.07, 0.07, "square", 0);
+    this.beep(1318, 0.07, 0.07, "square", 0.07);
+    this.beep(1568, 0.08, 0.065, "triangle", 0.14);
+    this.beep(2093, 0.16, 0.06, "sine", 0.21);
+  }
+
+  /** Cheerful confetti pop and a positive chime for a dodged cracker. */
+  playCrackerDodge(): void {
+    if (!this.sfxEnabled || this.held) return;
+    this.beep(520, 0.05, 0.08, "square", 0);
+    this.beep(880, 0.06, 0.06, "triangle", 0.04);
+    this.beep(1174, 0.08, 0.05, "sine", 0.1);
+    this.beep(1568, 0.1, 0.045, "triangle", 0.16);
+    this.beep(2093, 0.12, 0.035, "sine", 0.22);
+  }
+
+  /** Funny short 8-bit boom when a cracker is caught. */
+  playCrackerBoom(): void {
+    if (!this.sfxEnabled || this.held) return;
+    const ctx = this.ensure();
+    const t0 = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const amp = ctx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(180, t0);
+    osc.frequency.exponentialRampToValueAtTime(70, t0 + 0.18);
+    amp.gain.setValueAtTime(0.0001, t0);
+    amp.gain.exponentialRampToValueAtTime(0.12, t0 + 0.008);
+    amp.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.2);
+    osc.connect(amp);
+    amp.connect(ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + 0.22);
+    this.beep(140, 0.08, 0.08, "square", 0.02);
+    this.beep(90, 0.12, 0.06, "triangle", 0.08);
+  }
+
   bonusJingle(): void {
     this.melody([784, 988, 1174, 1318, 1568], 0.08, 0.08);
   }
