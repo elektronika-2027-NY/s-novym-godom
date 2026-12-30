@@ -1138,34 +1138,67 @@ body.portrait-locked .fs-fab {
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.16));
 }
 
-/* Center the entire top control row on touch and mobile landscape screens */
-@media (orientation: landscape) and (max-height: 540px),
-       (orientation: landscape) and (max-width: 980px) {
+/* Separate the bottom of the screen from the case and center both control strips */
+@media (orientation: landscape) {
+  .device {
+    --bottom-gap: 48px;
+  }
+
   .top-bar {
-    height: 48px;
+    height: 42px;
   }
 
   .top-bar > .svc-group {
     align-self: start;
     align-items: flex-start;
-    transform: translateY(22.5px);
+    transform: translateY(12px);
   }
 
   .top-bar > .gift-fab,
   .top-bar > .fs-fab {
-    top: 18px;
+    top: 8px;
+  }
+
+  .screen-column {
+    padding-bottom: calc(var(--bottom-gap) - 8px);
+  }
+
+  .screen-caption,
+  .lang-switch {
+    bottom: calc(-2px - var(--bottom-gap) / 2);
+  }
+
+  .screen-caption {
+    transform: translate(-50%, 50%);
+  }
+
+  .lang-switch {
+    transform: translateY(50%);
   }
 }
 
-@media (orientation: landscape) and (pointer: coarse) and (min-height: 540.02px) and (min-width: 980.02px) {
+@media (orientation: landscape) and (max-height: 540px),
+       (orientation: landscape) and (max-width: 980px) {
+  .device {
+    --bottom-gap: 32px;
+  }
+
+  .top-bar {
+    height: 42px;
+  }
+
   .top-bar > .svc-group {
     align-self: start;
     align-items: flex-start;
-    transform: translateY(14px);
+    transform: translateY(19.5px);
   }
 
   .top-bar > .gift-fab,
   .top-bar > .fs-fab {
-    top: 10px;
+    top: 15px;
+  }
+
+  .screen-column {
+    padding-bottom: calc(var(--bottom-gap) + 6px);
   }
 }
