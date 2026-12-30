@@ -40,6 +40,7 @@ export interface UiStrings {
   shuffleBadge: string;
   styleLabel: Record<"8bit" | "retro", string>;
   styleTitle: Record<"8bit" | "retro", string>;
+  trackLabel: string;
   musicTitle: (title: string, n: number, total: number) => string;
   caption: string;
   giftTitle: string;
@@ -92,6 +93,7 @@ export const STRINGS: Record<Lang, UiStrings> = {
     shuffleBadge: "СЛУЧ",
     styleLabel: { "8bit": "8-БИТ", retro: "РЕТРО" },
     styleTitle: { "8bit": "Стиль: 8-бит (нажмите — ретро)", retro: "Стиль: ретро (нажмите — 8-бит)" },
+    trackLabel: "ТРЕК",
     musicTitle: (title, n, total) => `Мелодия ${n}/${total}: ${title} (следующая)`,
     caption: "ЭЛЕКТРОНИКА 2027",
     giftTitle: "Своё фото и имя",
@@ -152,6 +154,7 @@ export const STRINGS: Record<Lang, UiStrings> = {
     shuffleBadge: "RND",
     styleLabel: { "8bit": "8-BIT", retro: "RETRO" },
     styleTitle: { "8bit": "Style: 8-bit (tap for retro)", retro: "Style: retro (tap for 8-bit)" },
+    trackLabel: "TRACK",
     musicTitle: (title, n, total) => `Melody ${n}/${total}: ${title} (next)`,
     caption: "ELEKTRONIKA 2027",
     giftTitle: "Custom photo & name",

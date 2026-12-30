@@ -44,7 +44,7 @@ app.innerHTML = `
         <div class="small-key" data-key="style"><button class="small-btn" data-key="style" aria-label="Стиль: 8-бит" title="Стиль: 8-бит"></button><span id="style-label">8-БИТ</span></div>
         <div class="small-key" data-key="volume"><button class="small-btn" data-key="volume" aria-label="Громкость музыки: 100%" title="Громкость музыки: 100%"></button><span id="volume-label">ГРОМ: 100%</span></div>
         <div class="small-key" data-key="sound"><button class="small-btn" data-key="sound" aria-label="Звук: музыка и эффекты" title="Звук: музыка и эффекты"></button><span id="sound-label">ЗВУК: ВСЁ</span></div>
-        <div class="small-key" data-key="music"><button class="small-btn" data-key="music" aria-label="Music track"></button><span id="music-label">Классика</span></div>
+        <div class="small-key" data-key="music"><button class="small-btn" data-key="music" aria-label="Music track"></button><span id="music-label">ТРЕК</span></div>
       </div>
       <button class="fs-fab hidden" id="fs-fab" type="button" title="Во весь экран" aria-label="Во весь экран"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/></svg></button>
     </div>
@@ -453,8 +453,8 @@ function musicModeBadge(): string {
 function updateMusicLabel(): void {
   const track = MUSIC_TRACKS[musicTrack]!;
   const title = track.title;
-  // Compact "№N": full titles (up to 31 chars) would be cut to a few letters under the key.
-  musicLabel.textContent = `№${musicTrack + 1}`;
+  // Fixed label; the full title is shown briefly on the LCD and in the tooltip.
+  musicLabel.textContent = STRINGS[currentLang].trackLabel;
   const hint = STRINGS[currentLang].musicTitle(title, musicTrack + 1, MUSIC_TRACKS.length);
   musicLabel.title = hint;
   const btn = document.querySelector<HTMLButtonElement>('.small-btn[data-key="music"]');

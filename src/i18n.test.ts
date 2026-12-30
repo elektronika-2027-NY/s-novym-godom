@@ -14,6 +14,8 @@ describe("i18n", () => {
     expect(STRINGS.en.gameA).toBe("GAME A");
     expect(STRINGS.ru.shuffleLabel).toEqual({ on: "СЛУЧ:ВКЛ", off: "СЛУЧ:ВЫКЛ" });
     expect(STRINGS.en.shuffleLabel).toEqual({ on: "RAND: ON", off: "RAND: OFF" });
+    expect(STRINGS.ru.trackLabel).toBe("ТРЕК");
+    expect(STRINGS.en.trackLabel).toBe("TRACK");
     expect(STRINGS.ru.styleLabel).toEqual({ "8bit": "8-БИТ", retro: "РЕТРО" });
     expect(STRINGS.en.styleLabel).toEqual({ "8bit": "8-BIT", retro: "RETRO" });
   });
