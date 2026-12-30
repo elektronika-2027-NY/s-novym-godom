@@ -23,7 +23,7 @@ export function saveLang(lang: Lang): void {
 export function formatGreeting(name: string, lang: Lang): string {
   const clean = name.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 24);
   if (lang === "en") return clean ? `Happy New Year, ${clean}!` : "Happy New Year!";
-  return clean ? `С новым годом, ${clean}!` : "С новым годом!";
+  return clean ? `С Новым годом, ${clean}!` : "С Новым годом!";
 }
 
 export interface UiStrings {

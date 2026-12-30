@@ -3,8 +3,8 @@ import { formatGreeting, STRINGS } from "./i18n";
 
 describe("i18n", () => {
   it("formats default and named greetings in RU and EN", () => {
-    expect(formatGreeting("", "ru")).toBe("С новым годом!");
-    expect(formatGreeting("Роман", "ru")).toBe("С новым годом, Роман!");
+    expect(formatGreeting("", "ru")).toBe("С Новым годом!");
+    expect(formatGreeting("Роман", "ru")).toBe("С Новым годом, Роман!");
     expect(formatGreeting("", "en")).toBe("Happy New Year!");
     expect(formatGreeting("Roman", "en")).toBe("Happy New Year, Roman!");
   });

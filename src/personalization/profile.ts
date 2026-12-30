@@ -26,7 +26,7 @@ export interface ResolvedProfile {
   rotation?: number;
 }
 
-const DEFAULT_TITLE = "С новым годом!";
+const DEFAULT_TITLE = "С Новым годом!";
 
 export async function resolveProfile(search = window.location.search, hash = window.location.hash): Promise<ResolvedProfile> {
   const params = new URLSearchParams(search);

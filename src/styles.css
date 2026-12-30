@@ -1138,67 +1138,97 @@ body.portrait-locked .fs-fab {
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.16));
 }
 
-/* Separate the bottom of the screen from the case and center both control strips */
+/* Restore the v89 LCD size by redistributing the space above and below it */
 @media (orientation: landscape) {
   .device {
-    --bottom-gap: 48px;
+    padding-top: 0;
+    gap: 0;
   }
 
   .top-bar {
-    height: 42px;
+    height: 40px;
+  }
+
+  .screen-column {
+    padding-top: 4px;
+    padding-bottom: 36px;
+  }
+
+  .top-bar .small-key {
+    padding-top: 0;
+    padding-bottom: 0;
+    gap: 7px;
   }
 
   .top-bar > .svc-group {
     align-self: start;
     align-items: flex-start;
-    transform: translateY(12px);
+    transform: translateY(9.6px);
   }
 
   .top-bar > .gift-fab,
   .top-bar > .fs-fab {
-    top: 8px;
-  }
-
-  .screen-column {
-    padding-bottom: calc(var(--bottom-gap) - 8px);
+    top: 6px;
   }
 
   .screen-caption,
   .lang-switch {
-    bottom: calc(-2px - var(--bottom-gap) / 2);
+    bottom: -24px;
+    transform: translateY(50%);
   }
 
   .screen-caption {
     transform: translate(-50%, 50%);
-  }
-
-  .lang-switch {
-    transform: translateY(50%);
   }
 }
 
 @media (orientation: landscape) and (max-height: 540px),
        (orientation: landscape) and (max-width: 980px) {
   .device {
-    --bottom-gap: 32px;
+    padding-top: max(4px, env(safe-area-inset-top));
+    gap: 0;
   }
 
   .top-bar {
-    height: 42px;
+    height: 38px;
+  }
+
+  .screen-column {
+    padding-top: 3px;
+    padding-bottom: 25px;
+  }
+
+  /* Trim only the frame padding on phones; the LCD keeps its v89 dimensions. */
+  .screen-frame {
+    padding-top: 9px;
+    padding-bottom: 5px;
+  }
+
+  .title {
+    top: -3px;
+  }
+
+  .top-bar .small-key {
+    gap: 6px;
   }
 
   .top-bar > .svc-group {
-    align-self: start;
-    align-items: flex-start;
-    transform: translateY(19.5px);
+    transform: translateY(12.65px);
   }
 
   .top-bar > .gift-fab,
   .top-bar > .fs-fab {
-    top: 15px;
+    top: 9.5px;
   }
 
-  .screen-column {
-    padding-bottom: calc(var(--bottom-gap) + 6px);
+  .screen-caption,
+  .lang-switch {
+    bottom: -11.5px;
+  }
+
+  .lang-switch {
+    padding-top: 0;
+    padding-bottom: 0;
+    line-height: 1.2;
   }
 }

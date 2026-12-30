@@ -49,7 +49,7 @@ app.innerHTML = `
       </div>
       <div class="screen-column">
         <div class="screen-frame">
-          <h1 class="title" id="greeting">С новым годом!</h1>
+          <h1 class="title" id="greeting">С Новым годом!</h1>
           <div class="screen-wrap">
             <img class="lcd-bg" id="lcd-bg" src="./assets/lcd_clean_bg.png" alt="" />
             <canvas id="lcd"></canvas>
