@@ -891,16 +891,6 @@ body.portrait-locked .fs-fab {
   gap: 4px;
 }
 
-@media (orientation: landscape) and (max-height: 540px),
-       (orientation: landscape) and (max-width: 980px),
-       (orientation: landscape) and (pointer: coarse) {
-  .top-bar > .svc-group {
-    align-self: center;
-    align-items: center;
-    transform: translateY(3px);
-  }
-}
-
 .top-bar .gift-fab,
 .top-bar .fs-fab {
   position: absolute;
@@ -1145,4 +1135,36 @@ body.portrait-locked .fs-fab {
   height: auto;
   margin: 12px auto 0;
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.16));
+}
+
+/* Center the entire top control row on touch and mobile landscape screens */
+@media (orientation: landscape) and (max-height: 540px),
+       (orientation: landscape) and (max-width: 980px) {
+  .top-bar {
+    height: 48px;
+  }
+
+  .top-bar > .svc-group {
+    align-self: start;
+    align-items: flex-start;
+    transform: translateY(22.5px);
+  }
+
+  .top-bar > .gift-fab,
+  .top-bar > .fs-fab {
+    top: 18px;
+  }
+}
+
+@media (orientation: landscape) and (pointer: coarse) and (min-height: 540.02px) and (min-width: 980.02px) {
+  .top-bar > .svc-group {
+    align-self: start;
+    align-items: flex-start;
+    transform: translateY(14px);
+  }
+
+  .top-bar > .gift-fab,
+  .top-bar > .fs-fab {
+    top: 10px;
+  }
 }
