@@ -1,0 +1,643 @@
+{
+  "version": 1,
+  "count": 39,
+  "total_mp3_files": 78,
+  "total_mp3_mb": 59.63,
+  "audio_spec": {
+    "format": "MP3 128 kbps stereo 44.1 kHz (LAME gapless)",
+    "rms_dbfs_mp3": -19.45,
+    "sample_accurate_pairs": true,
+    "playback_requirement": "Web Audio API (AudioContext.decodeAudioData + AudioBufferSourceNode.loop = true) for 0.0ms gapless loop; do NOT use HTML <audio loop> which adds ~85ms silence gap on MP3."
+  },
+  "sfx": [
+    "./audio/santa_appear.mp3",
+    "./audio/ny_finale.mp3",
+    "./audio/bauble_break.mp3"
+  ],
+  "tracks": [
+    {
+      "index": 1,
+      "id": "ny_jingle_01_classic",
+      "title": "Классика",
+      "duration_sec": 30.476,
+      "sample_frames": 1344000,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_01_classic.mp3",
+        "retro": "retro/ny_jingle_01_classic.mp3"
+      },
+      "size_bytes": {
+        "8bit": 488637,
+        "retro": 488637
+      }
+    },
+    {
+      "index": 2,
+      "id": "ny_jingle_02_arcade",
+      "title": "Аркада",
+      "duration_sec": 29.091,
+      "sample_frames": 1282909,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_02_arcade.mp3",
+        "retro": "retro/ny_jingle_02_arcade.mp3"
+      },
+      "size_bytes": {
+        "8bit": 466485,
+        "retro": 466485
+      }
+    },
+    {
+      "index": 3,
+      "id": "ny_jingle_03_waltz",
+      "title": "Вальс",
+      "duration_sec": 27.0,
+      "sample_frames": 1190700,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_03_waltz.mp3",
+        "retro": "retro/ny_jingle_03_waltz.mp3"
+      },
+      "size_bytes": {
+        "8bit": 433048,
+        "retro": 433048
+      }
+    },
+    {
+      "index": 4,
+      "id": "ny_jingle_04_jingle_bells",
+      "title": "Бубенцы (Jingle Bells)",
+      "duration_sec": 28.235,
+      "sample_frames": 1245176,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_04_jingle_bells.mp3",
+        "retro": "retro/ny_jingle_04_jingle_bells.mp3"
+      },
+      "size_bytes": {
+        "8bit": 452692,
+        "retro": 452692
+      }
+    },
+    {
+      "index": 5,
+      "id": "ny_jingle_05_snow_sprint",
+      "title": "Снежный спринт",
+      "duration_sec": 29.091,
+      "sample_frames": 1282909,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_05_snow_sprint.mp3",
+        "retro": "retro/ny_jingle_05_snow_sprint.mp3"
+      },
+      "size_bytes": {
+        "8bit": 466485,
+        "retro": 466485
+      }
+    },
+    {
+      "index": 6,
+      "id": "ny_jingle_06_neon_tree",
+      "title": "Неон-ёлка",
+      "duration_sec": 30.968,
+      "sample_frames": 1365677,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_06_neon_tree.mp3",
+        "retro": "retro/ny_jingle_06_neon_tree.mp3"
+      },
+      "size_bytes": {
+        "8bit": 496578,
+        "retro": 496578
+      }
+    },
+    {
+      "index": 7,
+      "id": "ny_jingle_07_turbo_sleigh",
+      "title": "Сани-турбо",
+      "duration_sec": 28.657,
+      "sample_frames": 1263761,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_07_turbo_sleigh.mp3",
+        "retro": "retro/ny_jingle_07_turbo_sleigh.mp3"
+      },
+      "size_bytes": {
+        "8bit": 459798,
+        "retro": 459798
+      }
+    },
+    {
+      "index": 8,
+      "id": "ny_jingle_08_8bit_frost",
+      "title": "Мороз",
+      "duration_sec": 29.538,
+      "sample_frames": 1302646,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_08_8bit_frost.mp3",
+        "retro": "retro/ny_jingle_08_8bit_frost.mp3"
+      },
+      "size_bytes": {
+        "8bit": 473590,
+        "retro": 473590
+      }
+    },
+    {
+      "index": 9,
+      "id": "ny_jingle_09_8bit_stars",
+      "title": "Звёзды",
+      "duration_sec": 30.476,
+      "sample_frames": 1344000,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_09_8bit_stars.mp3",
+        "retro": "retro/ny_jingle_09_8bit_stars.mp3"
+      },
+      "size_bytes": {
+        "8bit": 488637,
+        "retro": 488637
+      }
+    },
+    {
+      "index": 10,
+      "id": "ny_jingle_10_waltz_snowflakes",
+      "title": "Снежинки",
+      "duration_sec": 30.0,
+      "sample_frames": 1323000,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_10_waltz_snowflakes.mp3",
+        "retro": "retro/ny_jingle_10_waltz_snowflakes.mp3"
+      },
+      "size_bytes": {
+        "8bit": 481114,
+        "retro": 481114
+      }
+    },
+    {
+      "index": 11,
+      "id": "ny_jingle_11_waltz_carousel",
+      "title": "Ёлочный вальс",
+      "duration_sec": 31.304,
+      "sample_frames": 1380522,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_11_waltz_carousel.mp3",
+        "retro": "retro/ny_jingle_11_waltz_carousel.mp3"
+      },
+      "size_bytes": {
+        "8bit": 502012,
+        "retro": 502012
+      }
+    },
+    {
+      "index": 12,
+      "id": "ny_jingle_12_classic_nutcracker",
+      "title": "Щелкунчик",
+      "duration_sec": 30.968,
+      "sample_frames": 1365677,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_12_classic_nutcracker.mp3",
+        "retro": "retro/ny_jingle_12_classic_nutcracker.mp3"
+      },
+      "size_bytes": {
+        "8bit": 496578,
+        "retro": 496578
+      }
+    },
+    {
+      "index": 13,
+      "id": "ny_jingle_13_classic_winter_sonata",
+      "title": "Зимняя соната",
+      "duration_sec": 30.476,
+      "sample_frames": 1344000,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_13_classic_winter_sonata.mp3",
+        "retro": "retro/ny_jingle_13_classic_winter_sonata.mp3"
+      },
+      "size_bytes": {
+        "8bit": 488637,
+        "retro": 488637
+      }
+    },
+    {
+      "index": 14,
+      "id": "ny_jingle_14_swan_lake",
+      "title": "Лебединое озеро",
+      "duration_sec": 71.25,
+      "sample_frames": 3142125,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_14_swan_lake.mp3",
+        "retro": "retro/ny_jingle_14_swan_lake.mp3"
+      },
+      "size_bytes": {
+        "8bit": 1141071,
+        "retro": 1141071
+      }
+    },
+    {
+      "index": 15,
+      "id": "ny_jingle_15_carmen",
+      "title": "Кармен",
+      "duration_sec": 62.857,
+      "sample_frames": 2772000,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_15_carmen.mp3",
+        "retro": "retro/ny_jingle_15_carmen.mp3"
+      },
+      "size_bytes": {
+        "8bit": 1006906,
+        "retro": 1006906
+      }
+    },
+    {
+      "index": 16,
+      "id": "ny_jingle_16_bolero",
+      "title": "Болеро",
+      "duration_sec": 68.571,
+      "sample_frames": 3024000,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_16_bolero.mp3",
+        "retro": "retro/ny_jingle_16_bolero.mp3"
+      },
+      "size_bytes": {
+        "8bit": 1098021,
+        "retro": 1098021
+      }
+    },
+    {
+      "index": 17,
+      "id": "ny_jingle_17_magic_snow",
+      "title": "Волшебный снег",
+      "duration_sec": 31.765,
+      "sample_frames": 1400824,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_17_magic_snow.mp3",
+        "retro": "retro/ny_jingle_17_magic_snow.mp3"
+      },
+      "size_bytes": {
+        "8bit": 509117,
+        "retro": 509117
+      }
+    },
+    {
+      "index": 18,
+      "id": "ny_jingle_18_owl_post",
+      "title": "Совиная почта",
+      "duration_sec": 29.189,
+      "sample_frames": 1287243,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_18_owl_post.mp3",
+        "retro": "retro/ny_jingle_18_owl_post.mp3"
+      },
+      "size_bytes": {
+        "8bit": 468157,
+        "retro": 468157
+      }
+    },
+    {
+      "index": 19,
+      "id": "ny_jingle_19_cancan",
+      "title": "Канкан",
+      "duration_sec": 116.0,
+      "sample_frames": 5115600,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_19_cancan.mp3",
+        "retro": "retro/ny_jingle_19_cancan.mp3"
+      },
+      "size_bytes": {
+        "8bit": 1857035,
+        "retro": 1857035
+      }
+    },
+    {
+      "index": 20,
+      "id": "ny_jingle_20_sugar_plum",
+      "title": "Танец феи Драже",
+      "duration_sec": 52.0,
+      "sample_frames": 2293200,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_20_sugar_plum.mp3",
+        "retro": "retro/ny_jingle_20_sugar_plum.mp3"
+      },
+      "size_bytes": {
+        "8bit": 833035,
+        "retro": 833035
+      }
+    },
+    {
+      "index": 21,
+      "id": "ny_jingle_21_trepak",
+      "title": "Трепак",
+      "duration_sec": 63.333,
+      "sample_frames": 2793000,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_21_trepak.mp3",
+        "retro": "retro/ny_jingle_21_trepak.mp3"
+      },
+      "size_bytes": {
+        "8bit": 1014430,
+        "retro": 1014430
+      }
+    },
+    {
+      "index": 22,
+      "id": "ny_jingle_22_mountain_king",
+      "title": "В пещере горного короля",
+      "duration_sec": 43.636,
+      "sample_frames": 1924364,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_22_mountain_king.mp3",
+        "retro": "retro/ny_jingle_22_mountain_king.mp3"
+      },
+      "size_bytes": {
+        "8bit": 699288,
+        "retro": 699288
+      }
+    },
+    {
+      "index": 23,
+      "id": "ny_jingle_23_turkish_march",
+      "title": "Турецкий марш",
+      "duration_sec": 215.806,
+      "sample_frames": 9517065,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_23_turkish_march.mp3",
+        "retro": "retro/ny_jingle_23_turkish_march.mp3"
+      },
+      "size_bytes": {
+        "8bit": 3454057,
+        "retro": 3454057
+      }
+    },
+    {
+      "index": 24,
+      "id": "ny_jingle_24_william_tell",
+      "title": "Вильгельм Телль",
+      "duration_sec": 48.913,
+      "sample_frames": 2157065,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_24_william_tell.mp3",
+        "retro": "retro/ny_jingle_24_william_tell.mp3"
+      },
+      "size_bytes": {
+        "8bit": 783716,
+        "retro": 783716
+      }
+    },
+    {
+      "index": 25,
+      "id": "ny_jingle_25_entertainer",
+      "title": "The Entertainer",
+      "duration_sec": 50.0,
+      "sample_frames": 2205000,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_25_entertainer.mp3",
+        "retro": "retro/ny_jingle_25_entertainer.mp3"
+      },
+      "size_bytes": {
+        "8bit": 801270,
+        "retro": 801270
+      }
+    },
+    {
+      "index": 26,
+      "id": "ny_jingle_26_korobeiniki",
+      "title": "Коробейники",
+      "duration_sec": 57.313,
+      "sample_frames": 2527522,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_26_korobeiniki.mp3",
+        "retro": "retro/ny_jingle_26_korobeiniki.mp3"
+      },
+      "size_bytes": {
+        "8bit": 918299,
+        "retro": 918299
+      }
+    },
+    {
+      "index": 27,
+      "id": "ny_jingle_27_gladiators",
+      "title": "Выход гладиаторов",
+      "duration_sec": 41.25,
+      "sample_frames": 1819125,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_27_gladiators.mp3",
+        "retro": "retro/ny_jingle_27_gladiators.mp3"
+      },
+      "size_bytes": {
+        "8bit": 661254,
+        "retro": 661254
+      }
+    },
+    {
+      "index": 28,
+      "id": "ny_jingle_28_elochka",
+      "title": "В лесу родилась ёлочка",
+      "duration_sec": 47.213,
+      "sample_frames": 2082098,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_28_elochka.mp3",
+        "retro": "retro/ny_jingle_28_elochka.mp3"
+      },
+      "size_bytes": {
+        "8bit": 756549,
+        "retro": 756549
+      }
+    },
+    {
+      "index": 29,
+      "id": "ny_jingle_29_merry_christmas",
+      "title": "We Wish You a Merry Christmas",
+      "duration_sec": 42.429,
+      "sample_frames": 1871100,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_29_merry_christmas.mp3",
+        "retro": "retro/ny_jingle_29_merry_christmas.mp3"
+      },
+      "size_bytes": {
+        "8bit": 680062,
+        "retro": 680062
+      }
+    },
+    {
+      "index": 30,
+      "id": "ny_jingle_30_balkan_ny",
+      "title": "Балканский Новый год",
+      "duration_sec": 43.636,
+      "sample_frames": 1924364,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_30_balkan_ny.mp3",
+        "retro": "retro/ny_jingle_30_balkan_ny.mp3"
+      },
+      "size_bytes": {
+        "8bit": 699288,
+        "retro": 699288
+      }
+    },
+    {
+      "index": 31,
+      "id": "ny_jingle_31_hava_nagila",
+      "title": "Хава Нагила",
+      "duration_sec": 45.455,
+      "sample_frames": 2004545,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_31_hava_nagila.mp3",
+        "retro": "retro/ny_jingle_31_hava_nagila.mp3"
+      },
+      "size_bytes": {
+        "8bit": 728545,
+        "retro": 728545
+      }
+    },
+    {
+      "index": 32,
+      "id": "ny_jingle_32_bumblebee",
+      "title": "Полёт шмеля",
+      "duration_sec": 64.0,
+      "sample_frames": 2822400,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_32_bumblebee.mp3",
+        "retro": "retro/ny_jingle_32_bumblebee.mp3"
+      },
+      "size_bytes": {
+        "8bit": 1024878,
+        "retro": 1024878
+      }
+    },
+    {
+      "index": 33,
+      "id": "ny_jingle_33_tbilisi_winter",
+      "title": "Тбилисская зима",
+      "duration_sec": 52.0,
+      "sample_frames": 2293200,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_33_tbilisi_winter.mp3",
+        "retro": "retro/ny_jingle_33_tbilisi_winter.mp3"
+      },
+      "size_bytes": {
+        "8bit": 833035,
+        "retro": 833035
+      }
+    },
+    {
+      "index": 34,
+      "id": "ny_jingle_34_lezginka",
+      "title": "Лезгинка",
+      "duration_sec": 50.909,
+      "sample_frames": 2245091,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_34_lezginka.mp3",
+        "retro": "retro/ny_jingle_34_lezginka.mp3"
+      },
+      "size_bytes": {
+        "8bit": 815481,
+        "retro": 815481
+      }
+    },
+    {
+      "index": 35,
+      "id": "ny_jingle_35_suliko",
+      "title": "Сулико",
+      "duration_sec": 47.213,
+      "sample_frames": 2082098,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_35_suliko.mp3",
+        "retro": "retro/ny_jingle_35_suliko.mp3"
+      },
+      "size_bytes": {
+        "8bit": 756549,
+        "retro": 756549
+      }
+    },
+    {
+      "index": 36,
+      "id": "ny_jingle_36_highland_epic",
+      "title": "Горный эпик",
+      "duration_sec": 51.692,
+      "sample_frames": 2279631,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_36_highland_epic.mp3",
+        "retro": "retro/ny_jingle_36_highland_epic.mp3"
+      },
+      "size_bytes": {
+        "8bit": 828020,
+        "retro": 828020
+      }
+    },
+    {
+      "index": 37,
+      "id": "ny_jingle_37_scotland_the_brave",
+      "title": "Scotland the Brave",
+      "duration_sec": 64.0,
+      "sample_frames": 2822400,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_37_scotland_the_brave.mp3",
+        "retro": "retro/ny_jingle_37_scotland_the_brave.mp3"
+      },
+      "size_bytes": {
+        "8bit": 1024878,
+        "retro": 1024878
+      }
+    },
+    {
+      "index": 38,
+      "id": "ny_jingle_38_oh_susanna",
+      "title": "Oh! Susanna",
+      "duration_sec": 58.182,
+      "sample_frames": 2565818,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_38_oh_susanna.mp3",
+        "retro": "retro/ny_jingle_38_oh_susanna.mp3"
+      },
+      "size_bytes": {
+        "8bit": 932092,
+        "retro": 932092
+      }
+    },
+    {
+      "index": 39,
+      "id": "ny_jingle_39_johnny_marching",
+      "title": "When Johnny Comes Marching Home",
+      "duration_sec": 46.452,
+      "sample_frames": 2048516,
+      "sample_rate": 44100,
+      "files": {
+        "8bit": "8bit/ny_jingle_39_johnny_marching.mp3",
+        "retro": "retro/ny_jingle_39_johnny_marching.mp3"
+      },
+      "size_bytes": {
+        "8bit": 744428,
+        "retro": 744428
+      }
+    }
+  ]
+}
