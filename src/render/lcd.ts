@@ -708,22 +708,85 @@ function drawCat(ctx: CanvasRenderingContext2D, side: "left" | "right", timeMs: 
 
 function drawBlizzard(ctx: CanvasRenderingContext2D, timeMs: number): void {
   ctx.save();
-  ctx.strokeStyle = "rgba(70, 130, 165, 0.42)";
-  ctx.fillStyle = "rgba(90, 145, 175, 0.28)";
-  ctx.lineWidth = 1.1;
   ctx.lineCap = "round";
-  for (let i = 0; i < 22; i += 1) {
-    const drift = (timeMs / 18 + i * 37) % (LCD_H + 40);
-    const x = (i * 97 + Math.sin(timeMs / 500 + i) * 18 + 40) % LCD_W;
-    const y = drift - 20;
-    const r = 2.2 + (i % 3) * 0.7;
-    ctx.beginPath();
-    for (let arm = 0; arm < 6; arm += 1) {
-      const a = (Math.PI / 3) * arm + timeMs / 900;
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+  ctx.lineJoin = "round";
+
+  const hudAreas = [
+    [162, 48, 340, 108],
+    [430, 48, 734, 108],
+    [500, 100, 642, 172],
+    [26, 454, 126, 488],
+    [684, 454, 744, 486],
+  ] as const;
+  const hudVisibility = (x: number, y: number, radius: number): number => {
+    let visibility = 1;
+    for (const [left, top, right, bottom] of hudAreas) {
+      const dx = Math.max(left - x, 0, x - right);
+      const dy = Math.max(top - y, 0, y - bottom);
+      const distance = Math.hypot(dx, dy);
+      visibility = Math.min(visibility, Math.max(0, Math.min(1, (distance - radius) / 12)));
     }
+    return visibility;
+  };
+
+  const wrap = (value: number, size: number): number => ((value % size) + size) % size;
+  const margin = 40;
+  const spanX = LCD_W + margin * 2;
+  const spanY = LCD_H + margin * 2;
+
+  // Light diagonal gusts of wind, drawn behind the snowflakes.
+  ctx.strokeStyle = "rgba(235, 246, 255, 0.62)";
+  ctx.lineWidth = 1.7;
+  for (let i = 0; i < 12; i += 1) {
+    const x = wrap(i * 173.7 + 60 - timeMs * 0.115, spanX) - margin;
+    const y = wrap(i * 97.3 + 25 + timeMs * 0.071, spanY) - margin;
+    const length = 28 + (i % 4) * 9;
+    ctx.globalAlpha = hudVisibility(x - length * 0.4, y + length * 0.25, length * 0.35);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(
+      x - length * 0.43 + 3,
+      y + length * 0.27 - 4,
+      x - length * 0.85,
+      y + length * 0.53,
+    );
     ctx.stroke();
+  }
+
+  // Draw distant small flakes first, then medium and large foreground flakes.
+  for (let i = 0; i < 28; i += 1) {
+    // Interleave sizes across the staggered starting grid.
+    const depth = (i * 3) % 7;
+    const layer = depth < 2 ? 0 : depth < 4 ? 1 : 2;
+    const radius = layer === 0
+      ? 3.5 + (i % 3) * 0.6
+      : layer === 1
+        ? 6 + (i % 3) * 0.8
+        : 9 + (i % 3);
+    const speed = layer === 0 ? 0.035 : layer === 1 ? 0.052 : 0.072;
+    const col = i % 7;
+    const row = Math.floor(i / 7);
+    const startX = ((col + 0.5 + (row % 2) * 0.35) / 7) * spanX;
+    const startY = ((row + 0.35 + ((i * 5) % 7) / 14) / 4) * spanY;
+    const x = wrap(startX - timeMs * speed * 1.15 + Math.sin(timeMs / 650 + i * 1.7) * 10, spanX) - margin;
+    const y = wrap(startY + timeMs * speed, spanY) - margin;
+    const visibility = hudVisibility(x, y, radius);
+    if (visibility <= 0) continue;
+
+    ctx.save();
+    ctx.globalAlpha = visibility;
+    ctx.translate(x, y);
+    ctx.rotate(Math.sin(timeMs / 1200 + i) * 0.35 + i * 0.4);
+    const width = layer === 0 ? 1.5 : layer === 1 ? 2 : 2.4;
+
+    // Bright icy snowflakes with a dark outline stand out on the dark green LCD background.
+    ctx.strokeStyle = "rgba(9, 29, 57, 0.82)";
+    ctx.lineWidth = width + 2.4;
+    drawSnowflake(ctx, 0, 0, radius);
+    ctx.strokeStyle = layer === 0 ? "rgba(229, 245, 255, 0.78)" : "rgba(240, 250, 255, 0.85)";
+    ctx.lineWidth = width;
+    drawSnowflake(ctx, 0, 0, radius);
+    ctx.restore();
   }
   ctx.restore();
 }
