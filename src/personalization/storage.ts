@@ -89,7 +89,7 @@ export function saveMusicVolume(percent: number): void {
   }
 }
 
-const MUSIC_TRACK_MAX = 3;
+const MUSIC_TRACK_MAX = 6;
 
 export function loadMusicTrack(): number {
   const raw = Number(localStorage.getItem(MUSIC_KEY) ?? "0");

@@ -12,8 +12,14 @@ describe("i18n", () => {
   it("provides matching RU and EN labels for all top buttons and tracks", () => {
     expect(STRINGS.ru.gameA).toBe("ИГРА А");
     expect(STRINGS.en.gameA).toBe("GAME A");
-    expect(STRINGS.ru.tracks).toHaveLength(4);
-    expect(STRINGS.en.tracks).toHaveLength(4);
+    expect(STRINGS.ru.tracks).toHaveLength(7);
+    expect(STRINGS.en.tracks).toHaveLength(7);
+    expect(STRINGS.ru.tracks).toEqual([
+      "Классика", "Аркада", "Вальс", "Бубенцы", "Снежный спринт", "Неон-ёлка", "Сани-турбо",
+    ]);
+    expect(STRINGS.en.tracks).toEqual([
+      "CLASSIC", "ARCADE", "WALTZ", "JINGLE", "SNOW SPRINT", "NEON TREE", "TURBO SLEIGH",
+    ]);
   });
 
   it("has 9 distinct bonus cartoon titles in RU and EN", () => {

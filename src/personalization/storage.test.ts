@@ -29,9 +29,16 @@ describe("music track persistence", () => {
     expect(loadMusicTrack()).toBe(3);
   });
 
-  it("clamps unknown indexes onto the four available tracks", () => {
+  it("keeps all seven tracks, including the three new ones", () => {
+    for (let index = 0; index < 7; index++) {
+      saveMusicTrack(index);
+      expect(loadMusicTrack()).toBe(index);
+    }
+  });
+
+  it("clamps unknown indexes onto the seven available tracks", () => {
     saveMusicTrack(9);
-    expect(loadMusicTrack()).toBe(3);
+    expect(loadMusicTrack()).toBe(6);
     saveMusicTrack(-2);
     expect(loadMusicTrack()).toBe(0);
   });

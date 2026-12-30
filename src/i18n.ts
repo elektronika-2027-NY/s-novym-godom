@@ -35,7 +35,7 @@ export interface UiStrings {
   volPrefix: string;
   volTitle: (vol: number) => string;
   soundMode: Record<AudioMode, { label: string; title: string }>;
-  tracks: readonly [string, string, string, string];
+  tracks: readonly [string, string, string, string, string, string, string];
   caption: string;
   giftTitle: string;
   fsEnter: string;
@@ -82,7 +82,7 @@ export const STRINGS: Record<Lang, UiStrings> = {
       sfx: { label: "ЗВУК: SFX", title: "Звук: только эффекты (музыка выкл)" },
       off: { label: "ЗВУК: ВЫКЛ", title: "Звук: выключен" },
     },
-    tracks: ["Классика", "Аркада", "Вальс", "Бубенцы"],
+    tracks: ["Классика", "Аркада", "Вальс", "Бубенцы", "Снежный спринт", "Неон-ёлка", "Сани-турбо"],
     caption: "ЭЛЕКТРОНИКА 2027",
     giftTitle: "Своё фото и имя",
     fsEnter: "Во весь экран",
@@ -137,7 +137,7 @@ export const STRINGS: Record<Lang, UiStrings> = {
       sfx: { label: "SOUND: SFX", title: "Sound: SFX only (music off)" },
       off: { label: "SOUND: OFF", title: "Sound: off" },
     },
-    tracks: ["CLASSIC", "ARCADE", "WALTZ", "JINGLE"],
+    tracks: ["CLASSIC", "ARCADE", "WALTZ", "JINGLE", "SNOW SPRINT", "NEON TREE", "TURBO SLEIGH"],
     caption: "ELEKTRONIKA 2027",
     giftTitle: "Custom photo & name",
     fsEnter: "Fullscreen",
