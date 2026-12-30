@@ -64,7 +64,6 @@ const MISS_PAUSE_MS = 1400;
 const GAMEOVER_PAUSE_MS = 5600;
 export const BONUS_SCENE_MS = 4500;
 export const BONUS_SKIP_AFTER_MS = 1200;
-const BONUS_GRACE_MS = 700;
 
 export class EggEngine {
   phase: Phase = "idle";
@@ -568,9 +567,9 @@ export class EggEngine {
   private endBonus(): void {
     this.phase = "playing";
     this.bonusElapsed = 0;
-    // Give the player a short grace period: the next egg tick waits at least BONUS_GRACE_MS.
-    const interval = (this.effectiveWaitLoopMax() + 1) * STEP_FRAME_MS;
-    this.stepAccum = Math.min(this.stepAccum, Math.max(0, interval - BONUS_GRACE_MS));
+    // Restart bauble generation from empty branches after a full tick interval.
+    this.clearEggs();
+    this.stepAccum = 0;
   }
 
   /** Force a miss for tests / debug. */
@@ -719,12 +718,11 @@ export class EggEngine {
   }
 
   private maybeSpawn(): ChuteId | null {
-    const limit = this.catSide !== null ? Math.round(this.maxEggs * 1.5) : this.blizzardActive ? Math.min(8, this.maxEggs + 1) : this.maxEggs;
+    const limit = this.catSide !== null ? Math.round(this.maxEggs * 1.3) : this.blizzardActive ? Math.min(8, this.maxEggs + 1) : this.maxEggs;
     if (this.spawnedEggCounter >= limit) return null;
     if (this.spawnedEggCounter > 0 && !this.randomBit()) return null;
     const pool = this.liveChutes();
-    let eligible = pool.filter((c) => !this.chutes[c][0]);
-    if (this.catSide !== null) eligible = eligible.filter((c) => chuteSide(c) === this.catSide);
+    const eligible = pool.filter((c) => !this.chutes[c][0]);
     if (eligible.length === 0) return null;
     const withoutRepeat = eligible.filter((c) => c !== this.lastSpawnedChute);
     const candidates = withoutRepeat.length > 0 ? withoutRepeat : eligible;
@@ -887,7 +885,7 @@ export class EggEngine {
   }
 
   private randomBit(): boolean {
-    return this.rng() < (this.catSide !== null ? 0.375 * 1.5 : this.blizzardActive ? 0.55 : 0.375);
+    return this.rng() < (this.catSide !== null ? 0.375 * 1.3 : this.blizzardActive ? 0.55 : 0.375);
   }
 
   private randomHen(): ChuteId {

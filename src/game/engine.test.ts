@@ -1141,6 +1141,9 @@ describe("even chute tick sound", () => {
 describe("random spawn chute", () => {
   function playAndCollectSpawns(game: "A" | "B", seed: number, steps: number) {
     const spawns: ChuteId[] = [];
+    // A new wave after a bonus may start on any active branch.
+    const newWaves = new Set<number>();
+    let waveReset = false;
     const heard: ChuteId[] = [];
     const g = new EggEngine({ rng: seededRng(seed), events: { onChuteTick: (c) => heard.push(c) } });
     g.start(game);
@@ -1150,12 +1153,19 @@ describe("random spawn chute", () => {
     const original = internals.maybeSpawn.bind(g);
     internals.maybeSpawn = () => {
       const result = original();
-      if (result) spawns.push(result);
+      if (result) {
+        if (waveReset) newWaves.add(spawns.length);
+        waveReset = false;
+        spawns.push(result);
+      }
       return result;
     };
     const ticksPerStep: number[] = [];
     for (let step = 0; step < steps; step += 1) {
-      if (g.phase === "bonus") g.update(BONUS_SCENE_MS + 100);
+      if (g.phase === "bonus") {
+        g.update(BONUS_SCENE_MS + 100);
+        waveReset = true;
+      }
       expect(g.phase).toBe("playing");
       avoidCracker(g);
       heard.length = 0;
@@ -1166,12 +1176,12 @@ describe("random spawn chute", () => {
       expect(g.liveChutes().length).toBe(game === "A" ? 4 : 6);
       botPlay(g);
     }
-    return { spawns, ticksPerStep, pool: [...g.liveChutes()] };
+    return { spawns, newWaves, ticksPerStep, pool: [...g.liveChutes()] };
   }
 
   for (const game of ["A", "B"] as const) {
     it("spreads spawns across all active chutes in a varied, non-cyclic order in Game " + game, () => {
-      const { spawns, pool } = playAndCollectSpawns(game, 20261230, 3000);
+      const { spawns, newWaves, pool } = playAndCollectSpawns(game, 20261230, 3000);
       expect(spawns.length).toBeGreaterThan(200);
       // Every active chute gets spawns, roughly evenly.
       for (const chute of pool) {
@@ -1184,6 +1194,7 @@ describe("random spawn chute", () => {
       let transitions = 0;
       const distinctSteps = new Set<number>();
       for (let i = 1; i < spawns.length; i += 1) {
+        if (newWaves.has(i)) continue;
         const a = pool.indexOf(spawns[i - 1]!);
         const b = pool.indexOf(spawns[i]!);
         const step = (b - a + pool.length) % pool.length;
@@ -1198,9 +1209,9 @@ describe("random spawn chute", () => {
 
     it("never picks the same chute for two consecutive spawns when another chute is free in Game " + game, () => {
       for (const seed of [1, 7, 99]) {
-        const { spawns } = playAndCollectSpawns(game, seed * 104729, 3000);
+        const { spawns, newWaves } = playAndCollectSpawns(game, seed * 104729, 3000);
         let repeats = 0;
-        for (let i = 1; i < spawns.length; i += 1) if (spawns[i] === spawns[i - 1]) repeats += 1;
+        for (let i = 1; i < spawns.length; i += 1) if (!newWaves.has(i) && spawns[i] === spawns[i - 1]) repeats += 1;
         expect(spawns.length).toBeGreaterThan(200);
         expect(repeats, "Game " + game + " seed " + seed).toBe(0);
       }
@@ -1555,7 +1566,7 @@ describe("EggEngine tempo relief", () => {
 
     g.phase = "bonus";
     g.update(BONUS_SCENE_MS);
-    // Use a base interval above the bonus grace period to observe which interval is used.
+    // Ending the bonus clears the accumulated time so the next tick waits a full interval.
     const internal = g as unknown as { stepAccum: number };
     g.phase = "bonus";
     g.bonusElapsed = 0;
@@ -1563,7 +1574,7 @@ describe("EggEngine tempo relief", () => {
     internal.stepAccum = 5000;
     g.update(BONUS_SCENE_MS);
     expect(g.phase).toBe("playing");
-    expect(internal.stepAccum).toBe(Math.max(0, (g.effectiveWaitLoopMax() + 1) * 18 - 700));
+    expect(internal.stepAccum).toBe(0);
 
     g.santaVisible = false;
     g.missRecoveryLeft = 0;
@@ -1900,19 +1911,26 @@ describe("EggEngine new holiday events", () => {
     expect(internal.catCooldownMs).toBe(90000 + Math.floor(value * 50000));
   });
 
-  it("spawns baubles only on the cat side", () => {
-    const g = frozen(() => 0.2);
+  it.each(["left", "right"] as const)("spawns baubles on both trees when the cat is on the %s", (side) => {
+    let seed = 1;
+    const g = frozen(() => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    });
     isolate(g);
-    g.debugSetCat("left");
+    g.debugSetCat(side);
     g.maxEggs = 6;
     const spawn = (g as unknown as { maybeSpawn: () => ChuteId | null }).maybeSpawn.bind(g);
+    const seen = new Set<string>();
     for (let i = 0; i < 30; i += 1) {
       g.chutes = emptyChutes();
       g.spawnedEggCounter = 0;
       const chute = spawn();
       expect(chute).not.toBeNull();
-      expect(chute!.startsWith("left")).toBe(true);
+      seen.add(chute!.startsWith("left") ? "left" : "right");
     }
+    expect([...seen].sort()).toEqual(["left", "right"]);
+    expect(g.catSide).toBe(side);
   });
 
   it.each([0, 0.999])("starts the blizzard after a random first 23–108 seconds for 10 seconds (random %s)", (value) => {
