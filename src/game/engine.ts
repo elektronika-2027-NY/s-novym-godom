@@ -53,7 +53,7 @@ export class EggEngine {
   santaVisible = false;
   waitLoopMax = 26;
   spawnedEggCounter = 0;
-  maxEggs = 1;
+  maxEggs = 2;
   currentHen: ChuteId = "rightUp";
   soundOn = true;
   bestA = 0;
@@ -481,7 +481,7 @@ export class EggEngine {
     else if (this.score >= 40) this.maxEggs = 4 + bonus;
     else if (this.score >= 15) this.maxEggs = 3 + bonus;
     else if (this.score >= 5) this.maxEggs = 2 + bonus;
-    else this.maxEggs = 1 + bonus;
+    else this.maxEggs = 2;
   }
 
   private clearEggs(): void {
