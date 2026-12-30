@@ -89,7 +89,8 @@ export function saveMusicVolume(percent: number): void {
   }
 }
 
-const MUSIC_TRACK_MAX = 6;
+const MUSIC_TRACK_MAX = 38;
+const MUSIC_STYLE_KEY = "ny_egg_music_style";
 
 export function loadMusicTrack(): number {
   const raw = Number(localStorage.getItem(MUSIC_KEY) ?? "0");
@@ -99,6 +100,44 @@ export function loadMusicTrack(): number {
 
 export function saveMusicTrack(index: number): void {
   localStorage.setItem(MUSIC_KEY, String(Math.min(MUSIC_TRACK_MAX, Math.max(0, Math.floor(index)))));
+}
+
+const MUSIC_SHUFFLE_KEY = "ny_egg_music_shuffle";
+
+/** Saved «Случайный» toggle; default off. */
+export function loadMusicShuffle(): boolean {
+  try {
+    return localStorage.getItem(MUSIC_SHUFFLE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function saveMusicShuffle(on: boolean): void {
+  try {
+    localStorage.setItem(MUSIC_SHUFFLE_KEY, on ? "1" : "0");
+  } catch {
+    // Storage can be unavailable; the toggle still lives for this session.
+  }
+}
+
+export type StoredMusicStyle = "8bit" | "retro";
+
+/** Saved music style; default "8bit". */
+export function loadMusicStyle(): StoredMusicStyle {
+  try {
+    return localStorage.getItem(MUSIC_STYLE_KEY) === "retro" ? "retro" : "8bit";
+  } catch {
+    return "8bit";
+  }
+}
+
+export function saveMusicStyle(style: StoredMusicStyle): void {
+  try {
+    localStorage.setItem(MUSIC_STYLE_KEY, style === "retro" ? "retro" : "8bit");
+  } catch {
+    // Storage can be unavailable; the style still lives for this session.
+  }
 }
 
 export function loadCustomization(): LocalCustomization | null {

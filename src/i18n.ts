@@ -35,7 +35,12 @@ export interface UiStrings {
   volPrefix: string;
   volTitle: (vol: number) => string;
   soundMode: Record<AudioMode, { label: string; title: string }>;
-  tracks: readonly [string, string, string, string, string, string, string];
+  shuffleLabel: Record<"on" | "off", string>;
+  shuffleTitle: Record<"on" | "off", string>;
+  shuffleBadge: string;
+  styleLabel: Record<"8bit" | "retro", string>;
+  styleTitle: Record<"8bit" | "retro", string>;
+  musicTitle: (title: string, n: number, total: number) => string;
   caption: string;
   giftTitle: string;
   fsEnter: string;
@@ -82,7 +87,12 @@ export const STRINGS: Record<Lang, UiStrings> = {
       sfx: { label: "ЗВУК: SFX", title: "Звук: только эффекты (музыка выкл)" },
       off: { label: "ЗВУК: ВЫКЛ", title: "Звук: выключен" },
     },
-    tracks: ["Классика", "Аркада 1", "Вальс", "Бубенцы", "Аркада 2", "Аркада 3", "Аркада 4"],
+    shuffleLabel: { on: "СЛУЧ:ВКЛ", off: "СЛУЧ:ВЫКЛ" },
+    shuffleTitle: { on: "Случайные мелодии: вкл (меняются после разбитого шарика)", off: "Случайные мелодии: выкл" },
+    shuffleBadge: "СЛУЧ",
+    styleLabel: { "8bit": "8-БИТ", retro: "РЕТРО" },
+    styleTitle: { "8bit": "Стиль: 8-бит (нажмите — ретро)", retro: "Стиль: ретро (нажмите — 8-бит)" },
+    musicTitle: (title, n, total) => `Мелодия ${n}/${total}: ${title} (следующая)`,
     caption: "ЭЛЕКТРОНИКА 2027",
     giftTitle: "Своё фото и имя",
     fsEnter: "Во весь экран",
@@ -137,7 +147,12 @@ export const STRINGS: Record<Lang, UiStrings> = {
       sfx: { label: "SOUND: SFX", title: "Sound: SFX only (music off)" },
       off: { label: "SOUND: OFF", title: "Sound: off" },
     },
-    tracks: ["CLASSIC", "ARCADE 1", "WALTZ", "JINGLE", "ARCADE 2", "ARCADE 3", "ARCADE 4"],
+    shuffleLabel: { on: "RAND: ON", off: "RAND: OFF" },
+    shuffleTitle: { on: "Random melodies: on (change after a broken bauble)", off: "Random melodies: off" },
+    shuffleBadge: "RND",
+    styleLabel: { "8bit": "8-BIT", retro: "RETRO" },
+    styleTitle: { "8bit": "Style: 8-bit (tap for retro)", retro: "Style: retro (tap for 8-bit)" },
+    musicTitle: (title, n, total) => `Melody ${n}/${total}: ${title} (next)`,
     caption: "ELEKTRONIKA 2027",
     giftTitle: "Custom photo & name",
     fsEnter: "Fullscreen",

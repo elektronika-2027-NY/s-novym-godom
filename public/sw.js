@@ -1,17 +1,10 @@
-const CACHE = "ny-egg-v104";
+const CACHE = "ny-egg-v105";
 const PRECACHE = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./icon-192.png",
   "./icon-512.png",
-  "./audio/ny_jingle_01_classic.mp3",
-  "./audio/ny_jingle_02_arcade.mp3",
-  "./audio/ny_jingle_03_waltz.mp3",
-  "./audio/ny_jingle_04_jingle_bells.mp3",
-  "./audio/ny_jingle_05_snow_sprint.mp3",
-  "./audio/ny_jingle_06_neon_tree.mp3",
-  "./audio/ny_jingle_07_turbo_sleigh.mp3",
   "./audio/santa_appear.mp3",
   "./audio/bauble_break.mp3",
   "./audio/ny_finale.mp3",
@@ -65,8 +58,29 @@ async function staleWhileRevalidate(request) {
   return cached || fetched;
 }
 
+/** Paired melodies are cached lazily, only once a track has actually been requested. */
+async function cacheFirst(request) {
+  const cache = await caches.open(CACHE);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+  const response = await fetch(request);
+  if (response.ok && new URL(request.url).origin === self.location.origin) {
+    await cache.put(request, response.clone());
+  }
+  return response;
+}
+
+function isPairedMusic(request) {
+  const url = new URL(request.url);
+  return url.origin === self.location.origin && url.pathname.includes("/audio/paired/");
+}
+
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
+  if (isPairedMusic(request)) {
+    event.respondWith(cacheFirst(request));
+    return;
+  }
   event.respondWith(isNavigationRequest(request) ? networkFirst(request) : staleWhileRevalidate(request));
 });

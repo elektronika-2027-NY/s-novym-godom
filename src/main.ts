@@ -1,5 +1,6 @@
 import "./styles.css";
 import { MUSIC_TRACKS, PiezoAudio, nextMusicVolume } from "./audio/piezo";
+import { shuffleAfterMiss, shuffleToggleTrack, type MusicStyle } from "./audio/musicLibrary";
 import { EggEngine } from "./game/engine";
 import { isChuteId, type ChuteId, type Side } from "./game/types";
 import { loadImage } from "./personalization/crop";
@@ -15,6 +16,10 @@ import {
   saveAudioMode,
   loadMusicVolume,
   saveMusicVolume,
+  loadMusicStyle,
+  saveMusicStyle,
+  loadMusicShuffle,
+  saveMusicShuffle,
 } from "./personalization/storage";
 import { drawLcd, santaHatReady, type FaceDrawState } from "./render/lcd";
 import { mountGiftModal } from "./ui/giftModal";
@@ -34,6 +39,8 @@ app.innerHTML = `
         <div class="small-key" data-key="pause"><button class="small-btn" data-key="pause" aria-label="Пауза" title="Пауза"></button><span id="pause-label">ПАУЗА</span></div>
       </div>
       <div class="svc-group svc-right" aria-label="Громкость, звук и мелодия">
+        <div class="small-key" data-key="shuffle"><button class="small-btn" data-key="shuffle" aria-label="Случайные мелодии: выкл" title="Случайные мелодии: выкл" aria-pressed="false"></button><span id="shuffle-label">СЛУЧ.</span></div>
+        <div class="small-key" data-key="style"><button class="small-btn" data-key="style" aria-label="Стиль: 8-бит" title="Стиль: 8-бит"></button><span id="style-label">8-БИТ</span></div>
         <div class="small-key" data-key="volume"><button class="small-btn" data-key="volume" aria-label="Громкость музыки: 100%" title="Громкость музыки: 100%"></button><span id="volume-label">ГРОМ: 100%</span></div>
         <div class="small-key" data-key="sound"><button class="small-btn" data-key="sound" aria-label="Звук: музыка и эффекты" title="Звук: музыка и эффекты"></button><span id="sound-label">ЗВУК: ВСЁ</span></div>
         <div class="small-key" data-key="music"><button class="small-btn" data-key="music" aria-label="Music track"></button><span id="music-label">Классика</span></div>
@@ -91,6 +98,10 @@ const giftFab = document.querySelector<HTMLButtonElement>("#gift-fab")!;
 const fsFab = document.querySelector<HTMLButtonElement>("#fs-fab")!;
 const portrait = document.querySelector<HTMLDivElement>("#portrait")!;
 const musicLabel = document.querySelector<HTMLSpanElement>("#music-label")!;
+const shuffleLabel = document.querySelector<HTMLSpanElement>("#shuffle-label")!;
+const shuffleButton = document.querySelector<HTMLButtonElement>('.small-btn[data-key="shuffle"]')!;
+const styleLabel = document.querySelector<HTMLSpanElement>("#style-label")!;
+const styleButton = document.querySelector<HTMLButtonElement>('.small-btn[data-key="style"]')!;
 const gameALabel = document.querySelector<HTMLSpanElement>("#gameA-label")!;
 const gameBLabel = document.querySelector<HTMLSpanElement>("#gameB-label")!;
 const pauseLabel = document.querySelector<HTMLSpanElement>("#pause-label")!;
@@ -107,7 +118,10 @@ const engine = new EggEngine({
       audio.catchChirp();
       persistScores();
     },
-    onMissStart: () => audio.baubleBreak(),
+    onMissStart: () => {
+      audio.baubleBreak();
+      void shuffleOnMiss();
+    },
     onSantaPeek: () => audio.santaAppear(),
     onReindeerPeek: () => audio.playReindeerPeek(),
     onSnegurochkaPeek: () => audio.playSnegurochkaPeek(),
@@ -136,6 +150,8 @@ let orientationPaused = false;
 let userPaused = false;
 let landscapeLockTried = false;
 let musicTrack = loadMusicTrack();
+let musicStyle: MusicStyle = loadMusicStyle();
+let musicShuffle = loadMusicShuffle();
 let currentLang: Lang = loadLang();
 
 const modal = mountGiftModal(app, face, (next, image) => {
@@ -163,6 +179,7 @@ audio.setMusicVolume(loadMusicVolume());
 volumeDirection = audio.getMusicVolume() <= 0 ? 1 : -1;
   updateVolumeLabel();
 updateSoundLabel();
+  void audio.setStyle(musicStyle);
   audio.setTrack(musicTrack);
   applyLang(currentLang);
   engine.setBests(loadBest(profile.id, "A"), loadBest(profile.id, "B"));
@@ -191,7 +208,7 @@ function loop(ts: number): void {
   lastTs = ts;
   if (!sceneFrozen && !orientationPaused && !userPaused) engine.update(dt);
   if (userPaused && (engine.phase === "idle" || engine.phase === "gameover")) setUserPaused(false);
-  drawLcd(ctx, canvas.clientWidth, canvas.clientHeight, engine.snapshot(), face, ts, lcdBackground, userPaused, currentLang);
+  drawLcd(ctx, canvas.clientWidth, canvas.clientHeight, engine.snapshot(), face, ts, lcdBackground, userPaused, currentLang, musicModeBadge());
   requestAnimationFrame(loop);
 }
 
@@ -391,6 +408,7 @@ function applyLang(lang: Lang): void {
   updateVolumeLabel();
   updateSoundLabel();
   updateMusicLabel();
+  updateMusicControlLabels();
   updateFullscreenButton();
   modal.setLang(lang);
 }
@@ -408,10 +426,39 @@ function cycleSound(): void {
   updateSoundLabel();
 }
 
+/** Subtle LCD badge: current style, plus a quiet shuffle mark when «Случайный» is on. */
+function musicModeBadge(): string {
+  const tr = STRINGS[currentLang];
+  const style = tr.styleLabel[musicStyle];
+  return musicShuffle ? `${style} · ${tr.shuffleBadge}` : style;
+}
+
 function updateMusicLabel(): void {
-  const title = STRINGS[currentLang].tracks[musicTrack] ?? MUSIC_TRACKS[musicTrack]!.title;
-  musicLabel.textContent = title;
-  musicLabel.title = `${title} · ${musicTrack + 1}/${MUSIC_TRACKS.length}`;
+  const track = MUSIC_TRACKS[musicTrack]!;
+  const title = track.title;
+  // Compact "№N": full titles (up to 31 chars) would be cut to a few letters under the key.
+  musicLabel.textContent = `№${musicTrack + 1}`;
+  const hint = STRINGS[currentLang].musicTitle(title, musicTrack + 1, MUSIC_TRACKS.length);
+  musicLabel.title = hint;
+  const btn = document.querySelector<HTMLButtonElement>('.small-btn[data-key="music"]');
+  if (btn) {
+    btn.title = hint;
+    btn.setAttribute("aria-label", hint);
+  }
+}
+
+function updateMusicControlLabels(): void {
+  const tr = STRINGS[currentLang];
+  const state = musicShuffle ? "on" : "off";
+  shuffleLabel.textContent = tr.shuffleLabel[state];
+  shuffleLabel.title = tr.shuffleTitle[state];
+  shuffleButton.title = tr.shuffleTitle[state];
+  shuffleButton.setAttribute("aria-label", tr.shuffleTitle[state]);
+  shuffleButton.setAttribute("aria-pressed", String(musicShuffle));
+  styleLabel.textContent = tr.styleLabel[musicStyle];
+  styleLabel.title = tr.styleTitle[musicStyle];
+  styleButton.title = tr.styleTitle[musicStyle];
+  styleButton.setAttribute("aria-label", tr.styleTitle[musicStyle]);
 }
 
 async function cycleMusic(): Promise<void> {
@@ -419,6 +466,35 @@ async function cycleMusic(): Promise<void> {
   saveMusicTrack(musicTrack);
   updateMusicLabel();
   await audio.setTrack(musicTrack);
+}
+
+/** «Случайный» toggle: ON picks a new random melody now and after every broken bauble. */
+async function toggleShuffle(): Promise<void> {
+  musicShuffle = !musicShuffle;
+  saveMusicShuffle(musicShuffle);
+  updateMusicControlLabels();
+  const next = shuffleToggleTrack(musicShuffle, musicTrack);
+  if (next !== musicTrack) {
+    musicTrack = next;
+    saveMusicTrack(musicTrack);
+    updateMusicLabel();
+    await audio.setTrack(musicTrack);
+  }
+}
+
+async function shuffleOnMiss(): Promise<void> {
+  const next = shuffleAfterMiss(musicShuffle, audio.musicEnabled, musicTrack);
+  if (next === musicTrack) return;
+  musicTrack = next;
+  saveMusicTrack(musicTrack);
+  updateMusicLabel();
+  await audio.setTrack(musicTrack);
+}
+
+async function toggleMusicStyle(): Promise<void> {
+  musicStyle = await audio.toggleStyle();
+  saveMusicStyle(musicStyle);
+  updateMusicControlLabels();
 }
 
 app.addEventListener("pointerdown", async (event) => {
@@ -466,6 +542,12 @@ app.addEventListener("pointerdown", async (event) => {
   } else if (key === "music" && keyButton) {
     pressVisual(keyButton);
     await cycleMusic();
+  } else if (key === "shuffle" && keyButton) {
+    pressVisual(keyButton);
+    await toggleShuffle();
+  } else if (key === "style" && keyButton) {
+    pressVisual(keyButton);
+    await toggleMusicStyle();
   }
 });
 

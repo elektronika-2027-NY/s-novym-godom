@@ -1286,3 +1286,41 @@ body.portrait-locked .fs-fab {
     right: 8px;
   }
 }
+
+/* v105: five right-hand service keys (СЛУЧ., 8-БИТ/РЕТРО, ГРОМ, ЗВУК, melody). Fixed widths so labels never shift the bar. */
+.top-bar .svc-right {
+  gap: 8px;
+}
+
+.top-bar .svc-right .small-key {
+  width: 56px;
+  min-width: 56px;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.top-bar .svc-right .small-key span {
+  display: block;
+  max-width: 56px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (orientation: landscape) and (max-height: 540px),
+       (orientation: landscape) and (max-width: 980px) {
+  .top-bar .svc-right {
+    gap: 4px;
+  }
+
+  .top-bar .svc-right .small-key {
+    width: 48px;
+    min-width: 48px;
+  }
+
+  .top-bar .svc-right .small-key span {
+    max-width: 48px;
+    font-size: 7px;
+    letter-spacing: 0.02em;
+  }
+}

@@ -1,4 +1,17 @@
 import type { ChuteId } from "../game/types";
+import {
+  STYLE_CROSSFADE_SEC,
+  isMusicStyle,
+  normalizeTrackIndex,
+  otherStyle,
+  randomTrackIndex,
+  styleSwitchOffset,
+  trackKey,
+  trackSrc,
+  type MusicStyle,
+} from "./musicLibrary";
+
+export { MUSIC_TRACKS, randomTrackIndex, styleSwitchOffset, type MusicStyle } from "./musicLibrary";
 
 const CHUTE_FREQ: Record<ChuteId, number> = {
   leftUp: 988,
@@ -162,16 +175,6 @@ export function bonusSongIndex(milestone: number): number {
 
 const MUSIC_VOLUME = 0.4;
 
-export const MUSIC_TRACKS = [
-  { id: 0, title: "CLASSIC", src: "./audio/ny_jingle_01_classic.mp3" },
-  { id: 1, title: "ARCADE 1", src: "./audio/ny_jingle_02_arcade.mp3" },
-  { id: 2, title: "WALTZ", src: "./audio/ny_jingle_03_waltz.mp3" },
-  { id: 3, title: "JINGLE", src: "./audio/ny_jingle_04_jingle_bells.mp3" },
-  { id: 4, title: "ARCADE 2", src: "./audio/ny_jingle_05_snow_sprint.mp3" },
-  { id: 5, title: "ARCADE 3", src: "./audio/ny_jingle_06_neon_tree.mp3" },
-  { id: 6, title: "ARCADE 4", src: "./audio/ny_jingle_07_turbo_sleigh.mp3" },
-] as const;
-
 export type AudioMode = "all" | "sfx" | "off";
 
 /** Cycle order of the SOUND button: everything → effects only → silent. */
@@ -206,13 +209,23 @@ export class PiezoAudio {
   private mode: AudioMode = "all";
   private musicVolumePercent = 100;
   private trackIndex = 0;
-  private musicBuffer: AudioBuffer | null = null;
+  private style: MusicStyle = "8bit";
+  /** Decoded buffers, keyed by `<style>/<id>`. Filled lazily, never all at once. */
+  private bufferCache = new Map<string, AudioBuffer>();
+  private pendingLoads = new Map<string, Promise<AudioBuffer>>();
   private musicSource: AudioBufferSourceNode | null = null;
   private musicGain: GainNode | null = null;
-  private musicEl: HTMLAudioElement | null = null;
+  /** Voices fading out after a style crossfade (kept so volume/duck still reach them). */
+  private fadingVoices: { source: AudioBufferSourceNode; gain: GainNode }[] = [];
+  /** Master bus for background music: ГРОМ volume, SOUND mode, ducking. */
+  private musicBus: GainNode | null = null;
   private musicStarted = false;
-  private musicLoading: Promise<void> | null = null;
-  private loadedSrc: string | null = null;
+  /** Incremented on every track/style request; stale async results are dropped. */
+  private requestId = 0;
+  private trackStartCtxTime = 0;
+  private trackStartOffset = 0;
+  private playingKey: string | null = null;
+  private prefetchTimer: number | null = null;
   private held = false;
   private sfx = new Map<string, HTMLAudioElement>();
   private duckTimer: number | null = null;
@@ -258,8 +271,7 @@ export class PiezoAudio {
     this.finaleEl = el;
     // Hold the background music down for the whole finale so it is never masked.
     this.ducked = true;
-    if (this.musicGain && this.ctx) this.musicGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
-    if (this.musicEl) this.musicEl.volume = 0;
+    if (this.musicBus && this.ctx) this.musicBus.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
     // Resume BGM only after the finale has fully ended, plus a clean ~500 ms micropause.
     el.onended = () => {
       if (this.finaleEl !== el) return;
@@ -563,8 +575,16 @@ export class PiezoAudio {
 
   get musicActive(): boolean {
     if (this.held) return false;
-    if (this.musicSource) return this.musicEnabled;
-    return Boolean(this.musicEl && !this.musicEl.paused && !this.musicEl.muted);
+    return Boolean(this.musicSource) && this.musicEnabled;
+  }
+
+  get currentStyle(): MusicStyle {
+    return this.style;
+  }
+
+  /** Debug/testing hook: keys of decoded buffers currently cached. */
+  get cachedKeys(): string[] {
+    return [...this.bufferCache.keys()];
   }
 
   get currentTrack(): number {
@@ -592,7 +612,7 @@ export class PiezoAudio {
       for (const el of this.sfx.values()) el.pause();
     }
     this.applyOutput();
-    if (this.musicEnabled && !this.held && this.musicStarted && !this.musicSource && !(this.musicEl && !this.musicEl.paused)) {
+    if (this.musicEnabled && !this.held && this.musicStarted && !this.musicSource) {
       // Music switched back on after it was off (e.g. loaded while in "sfx" mode).
       void this.startMusic();
     }
@@ -621,7 +641,6 @@ export class PiezoAudio {
     this.held = true;
     this.stopBonusJingle();
     this.applyOutput();
-    if (this.musicEl) this.musicEl.pause();
     for (const el of this.sfx.values()) el.pause();
     if (this.ctx?.state === "running") void this.ctx.suspend();
   }
@@ -641,30 +660,171 @@ export class PiezoAudio {
 
   private applyOutput(fadeSeconds = 0.03): void {
     const audible = this.musicEnabled && !this.held;
-    if (this.musicGain && this.ctx && this.ctx.state === "running") {
-      this.musicGain.gain.setTargetAtTime(audible ? ((this.ducked || this.bonusDucked) ? 0 : this.effectiveMusicVolume()) : 0, this.ctx.currentTime, fadeSeconds);
-    }
-    if (this.musicEl) {
-      this.musicEl.muted = !audible;
-      this.musicEl.volume = audible ? ((this.ducked || this.bonusDucked) ? 0 : this.effectiveMusicVolume()) : 0;
-      if (audible && this.musicStarted) void this.musicEl.play().catch(() => undefined);
-      if (!audible) this.musicEl.pause();
+    const bus = this.musicBus;
+    if (bus && this.ctx && this.ctx.state === "running") {
+      const target = audible ? ((this.ducked || this.bonusDucked) ? 0 : this.effectiveMusicVolume()) : 0;
+      bus.gain.setTargetAtTime(target, this.ctx.currentTime, fadeSeconds);
     }
   }
 
-  async setTrack(index: number): Promise<void> {
-    const next = ((index % MUSIC_TRACKS.length) + MUSIC_TRACKS.length) % MUSIC_TRACKS.length;
-    if (next === this.trackIndex && this.loadedSrc === MUSIC_TRACKS[next]!.src) return;
-    this.trackIndex = next;
-    this.stopMusic();
-    this.musicBuffer = null;
-    this.loadedSrc = null;
-    this.musicLoading = null;
-    if (this.musicEl) {
-      this.musicEl.pause();
-      this.musicEl = null;
+  private busTarget(): number {
+    const audible = this.musicEnabled && !this.held;
+    return audible ? ((this.ducked || this.bonusDucked) ? 0 : this.effectiveMusicVolume()) : 0;
+  }
+
+  private ensureBus(ctx: AudioContext): GainNode {
+    if (!this.musicBus) {
+      this.musicBus = ctx.createGain();
+      this.musicBus.gain.value = this.busTarget();
+      this.musicBus.connect(ctx.destination);
     }
-    if (this.musicStarted) await this.startMusic();
+    return this.musicBus;
+  }
+
+  /** Selects a track (keeps the current style). Loads only that one file. */
+  async setTrack(index: number): Promise<void> {
+    const next = normalizeTrackIndex(index);
+    if (next === this.trackIndex && this.playingKey === trackKey(next, this.style)) return;
+    this.trackIndex = next;
+    const id = ++this.requestId;
+    if (this.musicStarted) await this.switchTo(next, this.style, id, false);
+  }
+
+  /** «Случайный»: random melody, never the current one; the style is kept. */
+  async randomTrack(rng: () => number = Math.random): Promise<number> {
+    const next = randomTrackIndex(this.trackIndex, rng);
+    this.trackIndex = next;
+    const id = ++this.requestId;
+    if (this.musicStarted) await this.switchTo(next, this.style, id, false);
+    return next;
+  }
+
+  /** «8-бит / Ретро»: same melody, other style, same playback position, 20 ms crossfade. */
+  async setStyle(style: MusicStyle): Promise<MusicStyle> {
+    if (!isMusicStyle(style)) return this.style;
+    if (style === this.style && this.playingKey === trackKey(this.trackIndex, style)) return this.style;
+    this.style = style;
+    const id = ++this.requestId;
+    if (this.musicStarted) await this.switchTo(this.trackIndex, style, id, true);
+    return this.style;
+  }
+
+  async toggleStyle(): Promise<MusicStyle> {
+    return this.setStyle(otherStyle(this.style));
+  }
+
+  private loadBuffer(index: number, style: MusicStyle): Promise<AudioBuffer> {
+    const key = trackKey(index, style);
+    const cached = this.bufferCache.get(key);
+    if (cached) return Promise.resolve(cached);
+    const pending = this.pendingLoads.get(key);
+    if (pending) return pending;
+    const ctx = this.ensure();
+    const job = (async () => {
+      const response = await fetch(trackSrc(index, style));
+      if (!response.ok) throw new Error(`music fetch failed: ${response.status}`);
+      const data = await response.arrayBuffer();
+      const buffer = await ctx.decodeAudioData(data);
+      this.bufferCache.set(key, buffer);
+      return buffer;
+    })().finally(() => {
+      this.pendingLoads.delete(key);
+    });
+    this.pendingLoads.set(key, job);
+    return job;
+  }
+
+  /** Loads the requested file and, if the request is still the latest, plays it. */
+  private async switchTo(index: number, style: MusicStyle, id: number, keepPosition: boolean): Promise<void> {
+    let buffer: AudioBuffer;
+    try {
+      buffer = await this.loadBuffer(index, style);
+    } catch {
+      return;
+    }
+    if (id !== this.requestId) return; // superseded by a newer click
+    if (index !== this.trackIndex || style !== this.style) return;
+    const key = trackKey(index, style);
+    if (this.musicSource && this.playingKey === key) return;
+    let offset = 0;
+    if (keepPosition && this.musicSource && this.ctx) {
+      offset = styleSwitchOffset(this.trackStartOffset, this.trackStartCtxTime, this.ctx.currentTime, buffer.duration);
+      this.crossfadeTo(buffer, offset, key);
+    } else {
+      this.stopMusic();
+      this.startVoice(buffer, 0, key, false);
+    }
+    this.schedulePrefetchPair(index, style);
+  }
+
+  private startVoice(buffer: AudioBuffer, offset: number, key: string, fadeIn: boolean): void {
+    const ctx = this.ensure();
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    source.buffer = buffer;
+    source.loop = true;
+    const now = ctx.currentTime;
+    if (fadeIn) {
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.linearRampToValueAtTime(1, now + STYLE_CROSSFADE_SEC);
+    } else {
+      gain.gain.value = 1;
+    }
+    source.connect(gain);
+    gain.connect(this.ensureBus(ctx));
+    const safeOffset = buffer.duration > 0 ? offset % buffer.duration : 0;
+    source.start(now, safeOffset);
+    this.musicSource = source;
+    this.musicGain = gain;
+    this.trackStartCtxTime = now;
+    this.trackStartOffset = safeOffset;
+    this.playingKey = key;
+  }
+
+  private crossfadeTo(buffer: AudioBuffer, offset: number, key: string): void {
+    const ctx = this.ensure();
+    const oldSource = this.musicSource;
+    const oldGain = this.musicGain;
+    const now = ctx.currentTime;
+    if (oldSource && oldGain) {
+      try {
+        oldGain.gain.cancelScheduledValues(now);
+        oldGain.gain.setValueAtTime(oldGain.gain.value, now);
+        oldGain.gain.linearRampToValueAtTime(0, now + STYLE_CROSSFADE_SEC);
+        oldSource.stop(now + STYLE_CROSSFADE_SEC + 0.005);
+      } catch {
+        // Already stopped.
+      }
+      const voice = { source: oldSource, gain: oldGain };
+      this.fadingVoices.push(voice);
+      oldSource.onended = () => {
+        try {
+          oldSource.disconnect();
+          oldGain.disconnect();
+        } catch {
+          // ignore
+        }
+        this.fadingVoices = this.fadingVoices.filter((v) => v !== voice);
+      };
+    }
+    this.musicSource = null;
+    this.musicGain = null;
+    this.startVoice(buffer, offset, key, true);
+  }
+
+  /** Background, low priority: fetch the paired style of the current melody (one file). */
+  private schedulePrefetchPair(index: number, style: MusicStyle): void {
+    if (this.prefetchTimer !== null) {
+      window.clearTimeout(this.prefetchTimer);
+      this.prefetchTimer = null;
+    }
+    const pairStyle = otherStyle(style);
+    if (this.bufferCache.has(trackKey(index, pairStyle))) return;
+    this.prefetchTimer = window.setTimeout(() => {
+      this.prefetchTimer = null;
+      if (index !== this.trackIndex || style !== this.style) return;
+      void this.loadBuffer(index, pairStyle).catch(() => undefined);
+    }, 1500);
   }
 
   async unlock(): Promise<void> {
@@ -904,68 +1064,24 @@ export class PiezoAudio {
     this.beep(1400, 0.025, 0.04, "square");
   }
 
-  private currentSrc(): string {
-    return MUSIC_TRACKS[this.trackIndex]!.src;
-  }
-
   private async startMusic(): Promise<void> {
     this.musicStarted = true;
-    if (this.musicSource || (this.musicEl && !this.musicEl.paused)) return;
-    await this.loadMusic();
-    if (this.musicBuffer) {
-      this.playBufferLoop();
-      return;
-    }
-    const el = this.ensureMusicElement();
-    const audible = this.musicEnabled && !this.held;
-    el.muted = !audible;
-    el.volume = audible && !(this.ducked || this.bonusDucked) ? this.effectiveMusicVolume() : 0;
-    if (audible) {
-      try {
-        await el.play();
-      } catch {
-        // Autoplay can still fail until a later gesture.
-      }
-    }
-  }
-
-  private async loadMusic(): Promise<void> {
-    const src = this.currentSrc();
-    if ((this.musicBuffer || this.musicEl) && this.loadedSrc === src) return;
-    if (this.musicLoading) {
-      await this.musicLoading;
-      return;
-    }
-    this.musicLoading = (async () => {
-      try {
-        const response = await fetch(src);
-        const data = await response.arrayBuffer();
-        this.musicBuffer = await this.ensure().decodeAudioData(data.slice(0));
-        this.loadedSrc = src;
-      } catch {
-        this.ensureMusicElement();
-        this.loadedSrc = src;
-      }
-    })();
-    await this.musicLoading;
-  }
-
-  private playBufferLoop(): void {
-    if (!this.musicBuffer || this.musicSource) return;
-    const ctx = this.ensure();
-    const source = ctx.createBufferSource();
-    const gain = ctx.createGain();
-    source.buffer = this.musicBuffer;
-    source.loop = true;
-    gain.gain.value = this.musicEnabled && !this.held && !(this.ducked || this.bonusDucked) ? this.effectiveMusicVolume() : 0;
-    source.connect(gain);
-    gain.connect(ctx.destination);
-    source.start();
-    this.musicSource = source;
-    this.musicGain = gain;
+    if (this.musicSource) return;
+    const id = ++this.requestId;
+    await this.switchTo(this.trackIndex, this.style, id, false);
   }
 
   private stopMusic(): void {
+    for (const voice of this.fadingVoices) {
+      try {
+        voice.source.stop();
+      } catch {
+        // Already stopped.
+      }
+      voice.source.disconnect();
+      voice.gain.disconnect();
+    }
+    this.fadingVoices = [];
     if (this.musicSource) {
       try {
         this.musicSource.stop();
@@ -975,18 +1091,9 @@ export class PiezoAudio {
       this.musicSource.disconnect();
       this.musicSource = null;
     }
+    this.musicGain?.disconnect();
     this.musicGain = null;
-  }
-
-  private ensureMusicElement(): HTMLAudioElement {
-    if (!this.musicEl) {
-      const el = new Audio(this.currentSrc());
-      el.loop = true;
-      el.preload = "auto";
-      el.volume = this.effectiveMusicVolume();
-      this.musicEl = el;
-    }
-    return this.musicEl;
+    this.playingKey = null;
   }
 
   private melody(notes: number[], step: number, gain: number): void {

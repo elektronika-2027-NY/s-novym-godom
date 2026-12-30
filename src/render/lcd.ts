@@ -111,6 +111,7 @@ export function drawLcd(
   background: HTMLImageElement | null = null,
   paused = false,
   lang: Lang = "ru",
+  musicBadge = "",
 ): void {
   ctx.save();
   ctx.clearRect(0, 0, width, height);
@@ -136,7 +137,7 @@ export function drawLcd(
   drawOrnaments(ctx, state, timeMs);
   drawMissShatter(ctx, state);
   drawCrackerConfetti(ctx, state, timeMs);
-  drawHud(ctx, state, timeMs, lang);
+  drawHud(ctx, state, timeMs, lang, musicBadge);
   drawPhaseBanner(ctx, state, paused, lang);
   if (state.phase === "bonus") drawBonusScene(ctx, state, face, lang);
 
@@ -1343,7 +1344,7 @@ function drawStocking(ctx: CanvasRenderingContext2D): void {
   ctx.stroke();
 }
 
-function drawHud(ctx: CanvasRenderingContext2D, state: GameSnapshot, timeMs: number, lang: Lang): void {
+function drawHud(ctx: CanvasRenderingContext2D, state: GameSnapshot, timeMs: number, lang: Lang, musicBadge = ""): void {
   const tr = STRINGS[lang];
   const score = state.phase === "idle" && state.game == null
     ? Math.max(state.bestA, state.bestB)
@@ -1373,6 +1374,17 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameSnapshot, timeMs: num
   ctx.fillText(state.phase === "idle" ? tr.gameA : modeLabel, 36, 478);
 
   drawSoundIcon(ctx, 704, 474, state.soundOn);
+
+  if (musicBadge) {
+    // Quiet music-mode badge just left of the speaker, same calm ink as ИГРА А.
+    ctx.save();
+    ctx.globalAlpha = 0.42;
+    ctx.fillStyle = "#101210";
+    ctx.font = "800 16px 'Trebuchet MS', sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText(musicBadge, 694, 478);
+    ctx.restore();
+  }
 
   if (state.phase === "playing" && state.doubleScoreActive) {
     const x = 456;

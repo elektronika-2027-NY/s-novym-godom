@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { loadMusicTrack, saveMusicTrack } from "./storage";
+import { loadMusicShuffle, loadMusicStyle, loadMusicTrack, saveMusicShuffle, saveMusicStyle, saveMusicTrack } from "./storage";
 
 const store = new Map<string, string>();
 
@@ -29,17 +29,39 @@ describe("music track persistence", () => {
     expect(loadMusicTrack()).toBe(3);
   });
 
-  it("keeps all seven tracks, including the three new ones", () => {
-    for (let index = 0; index < 7; index++) {
+  it("keeps all 39 paired tracks", () => {
+    for (let index = 0; index < 39; index++) {
       saveMusicTrack(index);
       expect(loadMusicTrack()).toBe(index);
     }
   });
 
-  it("clamps unknown indexes onto the seven available tracks", () => {
+  it("clamps unknown indexes onto the 39 available tracks", () => {
     saveMusicTrack(9);
-    expect(loadMusicTrack()).toBe(6);
+    expect(loadMusicTrack()).toBe(9);
+    saveMusicTrack(45);
+    expect(loadMusicTrack()).toBe(38);
     saveMusicTrack(-2);
     expect(loadMusicTrack()).toBe(0);
+  });
+});
+
+describe("music style persistence", () => {
+  it("defaults to 8bit and remembers retro", () => {
+    expect(loadMusicStyle()).toBe("8bit");
+    saveMusicStyle("retro");
+    expect(loadMusicStyle()).toBe("retro");
+    saveMusicStyle("8bit");
+    expect(loadMusicStyle()).toBe("8bit");
+  });
+});
+
+describe("shuffle toggle persistence", () => {
+  it("defaults to off and remembers on", () => {
+    expect(loadMusicShuffle()).toBe(false);
+    saveMusicShuffle(true);
+    expect(loadMusicShuffle()).toBe(true);
+    saveMusicShuffle(false);
+    expect(loadMusicShuffle()).toBe(false);
   });
 });

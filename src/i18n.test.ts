@@ -12,14 +12,10 @@ describe("i18n", () => {
   it("provides matching RU and EN labels for all top buttons and tracks", () => {
     expect(STRINGS.ru.gameA).toBe("ИГРА А");
     expect(STRINGS.en.gameA).toBe("GAME A");
-    expect(STRINGS.ru.tracks).toHaveLength(7);
-    expect(STRINGS.en.tracks).toHaveLength(7);
-    expect(STRINGS.ru.tracks).toEqual([
-      "Классика", "Аркада 1", "Вальс", "Бубенцы", "Аркада 2", "Аркада 3", "Аркада 4",
-    ]);
-    expect(STRINGS.en.tracks).toEqual([
-      "CLASSIC", "ARCADE 1", "WALTZ", "JINGLE", "ARCADE 2", "ARCADE 3", "ARCADE 4",
-    ]);
+    expect(STRINGS.ru.shuffleLabel).toEqual({ on: "СЛУЧ:ВКЛ", off: "СЛУЧ:ВЫКЛ" });
+    expect(STRINGS.en.shuffleLabel).toEqual({ on: "RAND: ON", off: "RAND: OFF" });
+    expect(STRINGS.ru.styleLabel).toEqual({ "8bit": "8-БИТ", retro: "РЕТРО" });
+    expect(STRINGS.en.styleLabel).toEqual({ "8bit": "8-BIT", retro: "RETRO" });
   });
 
   it("has 9 distinct bonus cartoon titles in RU and EN", () => {
