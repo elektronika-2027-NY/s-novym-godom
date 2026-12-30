@@ -19,6 +19,7 @@ export interface EngineEvents {
   onCatch?: () => void;
   onMissStart?: () => void;
   onSantaPeek?: () => void;
+  onReindeerPeek?: () => void;
   onHundred?: (milestone: number) => void;
   onBonusClear?: () => void;
   onHalfHeal?: () => void;
@@ -34,8 +35,11 @@ export interface EngineOptions {
 
 const STEP_FRAME_MS = 18;
 const SANTA_VISIBLE_MS = 10000;
-const SANTA_HIDDEN_MS = 15000;
-const SANTA_TRIGGER_DELAY_MS = 5000;
+const REINDEER_VISIBLE_MS = 10000;
+const REINDEER_MIN_COOLDOWN_MS = 60000;
+const REINDEER_RANDOM_WINDOW_MS = 30000;
+const SANTA_MIN_HIDDEN_MS = 30000;
+const SANTA_RANDOM_WINDOW_MS = 30000;
 const MISS_PAUSE_MS = 1400;
 const GAMEOVER_PAUSE_MS = 5600;
 export const BONUS_SCENE_MS = 4500;
@@ -53,6 +57,9 @@ export class EggEngine {
   eggInDanger: ChuteId | null = null;
   crushedSide: Side | null = null;
   santaVisible = false;
+  reindeerVisible = false;
+  private reindeerTimer = 0;
+  private reindeerCooldownMs = REINDEER_MIN_COOLDOWN_MS;
   waitLoopMax = 35;
   missRecoveryLeft = 0;
   frostBauble: FrostBauble | null = null;
@@ -84,8 +91,7 @@ export class EggEngine {
   private stepAccum = 0;
   private pauseLeft = 0;
   private santaTimer = 0;
-  private santaPending = false;
-  private santaDelayTimer = 0;
+  private santaCooldownMs = SANTA_MIN_HIDDEN_MS;
   private playElapsedMs = 0;
   private catchFlashLeft = 0;
   private idleHenCounter = 0;
@@ -110,6 +116,7 @@ export class EggEngine {
       eggInDanger: this.eggInDanger,
       crushedSide: this.crushedSide,
       santaVisible: this.santaVisible,
+      reindeerVisible: this.reindeerVisible,
       waitLoopMax: this.waitLoopMax,
       frostBauble: this.frostBauble ? { ...this.frostBauble } : null,
       frostSlowLeftMs: this.frostSlowLeftMs,
@@ -166,8 +173,6 @@ export class EggEngine {
     this.pauseLeft = 0;
     this.catchFlash = null;
     this.santaTimer = 0;
-    this.santaPending = false;
-    this.santaDelayTimer = 0;
     this.playElapsedMs = 0;
     this.santaVisible = false;
     this.bonusMilestone = 0;
@@ -177,6 +182,36 @@ export class EggEngine {
     this.frostBauble = null;
     this.frostSlowLeftMs = 0;
     this.nextFrostScore = 40 + Math.floor(this.rng() * 31);
+    this.reindeerVisible = false;
+    this.reindeerTimer = 0;
+    this.reindeerCooldownMs = this.randomReindeerCooldown();
+    this.santaCooldownMs = this.randomSantaCooldown();
+  }
+
+  private randomSantaCooldown(): number {
+    return SANTA_MIN_HIDDEN_MS + Math.floor(this.rng() * SANTA_RANDOM_WINDOW_MS);
+  }
+
+  private randomReindeerCooldown(): number {
+    return REINDEER_MIN_COOLDOWN_MS + Math.floor(this.rng() * REINDEER_RANDOM_WINDOW_MS);
+  }
+
+  private updateReindeer(dtMs: number): void {
+    if (this.reindeerVisible) {
+      this.reindeerTimer += dtMs;
+      if (this.reindeerTimer >= REINDEER_VISIBLE_MS) {
+        this.reindeerVisible = false;
+        this.reindeerTimer = 0;
+        this.reindeerCooldownMs = this.randomReindeerCooldown();
+      }
+    } else {
+      this.reindeerTimer += dtMs;
+      if (this.reindeerTimer >= this.reindeerCooldownMs && !this.santaVisible) {
+        this.reindeerVisible = true;
+        this.reindeerTimer = 0;
+        this.events.onReindeerPeek?.();
+      }
+    }
   }
 
   effectiveWaitLoopMax(): number {
@@ -184,14 +219,22 @@ export class EggEngine {
     const missBonus = this.missRecoveryLeft > 0 ? 3 : 0;
     const frostBonus = this.frostSlowLeftMs > 0 ? 5 : 0;
     const totalBonus = Math.min(7, santaBonus + missBonus + frostBonus);
-    if (totalBonus === 0) return this.waitLoopMax;
-    return Math.max(this.waitLoopMax, Math.min(36, this.waitLoopMax + totalBonus));
+    const result = totalBonus === 0
+      ? this.waitLoopMax
+      : Math.max(this.waitLoopMax, Math.min(36, this.waitLoopMax + totalBonus));
+    if (this.reindeerVisible) {
+      const target = Math.round((result + 1) * 0.85) - 1;
+      return Math.max(12, target);
+    }
+    return result;
   }
 
   private resetTempoRelief(): void {
     this.missRecoveryLeft = 0;
     this.frostBauble = null;
     this.frostSlowLeftMs = 0;
+    this.reindeerVisible = false;
+    this.reindeerTimer = 0;
   }
 
   setBasket(position: ChuteId): void {
@@ -209,20 +252,6 @@ export class EggEngine {
     this.setBasket(stepCatcher(this.basket, side, dir));
   }
 
-  private activeBaubleCount(): number {
-    let count = 0;
-    for (const chute of CHUTES) {
-      for (const active of this.chutes[chute]) {
-        if (active) count += 1;
-      }
-    }
-    return count;
-  }
-
-  private canSantaAppear(): boolean {
-    return this.activeBaubleCount() >= 4;
-  }
-
   update(dtMs: number): void {
     if (!(dtMs > 0)) return;
     if (this.phase !== "idle" && this.phase !== "gameover") {
@@ -236,25 +265,24 @@ export class EggEngine {
         this.santaTimer += dtMs;
         if (this.santaTimer >= SANTA_VISIBLE_MS) {
           this.santaVisible = false;
-          this.santaPending = false;
-          this.santaDelayTimer = 0;
-          this.santaTimer = Math.min(SANTA_HIDDEN_MS, this.santaTimer - SANTA_VISIBLE_MS);
+          this.santaCooldownMs = this.randomSantaCooldown();
+          this.santaTimer = Math.min(this.santaCooldownMs, this.santaTimer - SANTA_VISIBLE_MS);
         }
-      } else if (this.santaPending) {
-        this.santaDelayTimer += dtMs;
-        if (this.santaDelayTimer >= SANTA_TRIGGER_DELAY_MS) {
-          this.santaPending = false;
-          this.santaDelayTimer = 0;
+      } else {
+        this.santaTimer = Math.min(this.santaCooldownMs, this.santaTimer + dtMs);
+        if (this.santaTimer >= this.santaCooldownMs && !this.reindeerVisible) {
           this.santaVisible = true;
           this.santaTimer = 0;
           this.events.onSantaPeek?.();
         }
+      }
+      if (this.santaVisible && this.reindeerVisible) {
+        // Defensive guard for manually forced debug states.
+        this.reindeerVisible = false;
+        this.reindeerTimer = 0;
+        this.reindeerCooldownMs = this.randomReindeerCooldown();
       } else {
-        this.santaTimer = Math.min(SANTA_HIDDEN_MS, this.santaTimer + dtMs);
-        if (this.santaTimer >= SANTA_HIDDEN_MS && this.canSantaAppear()) {
-          this.santaPending = true;
-          this.santaDelayTimer = 0;
-        }
+        this.updateReindeer(dtMs);
       }
     }
 
@@ -276,8 +304,6 @@ export class EggEngine {
         if (this.phase === "gameover") {
           this.phase = "idle";
           this.game = null;
-          this.santaPending = false;
-          this.santaDelayTimer = 0;
           this.clearEggs();
           this.crushedSide = null;
         } else if (isGameOver(this.missCounter, this.halfMiss)) {
@@ -332,6 +358,21 @@ export class EggEngine {
 
   debugSetSanta(visible: boolean): void {
     this.santaVisible = visible;
+    if (visible && this.reindeerVisible) {
+      this.reindeerVisible = false;
+      this.reindeerTimer = 0;
+      this.reindeerCooldownMs = this.randomReindeerCooldown();
+    }
+  }
+
+  debugSetReindeer(visible: boolean): void {
+    this.reindeerVisible = visible;
+    this.reindeerTimer = 0;
+    if (visible) {
+      this.santaVisible = false;
+    } else {
+      this.reindeerCooldownMs = this.randomReindeerCooldown();
+    }
   }
 
   debugSetScore(score: number): void {

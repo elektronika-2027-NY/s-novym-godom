@@ -329,6 +329,35 @@ export class PiezoAudio {
     });
   }
 
+  /** Silly ascending-descending boing followed by a short jingle of sleigh bells. */
+  playReindeerPeek(): void {
+    if (!this.sfxEnabled || this.held) return;
+    const ctx = this.ensure();
+    const t0 = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const amp = ctx.createGain();
+    osc.type = "square";
+    osc.frequency.setValueAtTime(260, t0);
+    osc.frequency.exponentialRampToValueAtTime(720, t0 + 0.11);
+    osc.frequency.exponentialRampToValueAtTime(520, t0 + 0.15);
+    osc.frequency.exponentialRampToValueAtTime(880, t0 + 0.20);
+    osc.frequency.exponentialRampToValueAtTime(310, t0 + 0.33);
+    amp.gain.setValueAtTime(0.0001, t0);
+    amp.gain.exponentialRampToValueAtTime(0.075, t0 + 0.015);
+    amp.gain.exponentialRampToValueAtTime(0.06, t0 + 0.20);
+    amp.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.34);
+    osc.connect(amp);
+    amp.connect(ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + 0.35);
+
+    this.beep(2637, 0.055, 0.055, "triangle", 0.27);
+    this.beep(3520, 0.05, 0.035, "sine", 0.29);
+    this.beep(2349, 0.065, 0.05, "triangle", 0.34);
+    this.beep(3136, 0.06, 0.035, "sine", 0.36);
+    this.beep(2794, 0.07, 0.045, "triangle", 0.41);
+  }
+
   bonusJingle(): void {
     this.melody([784, 988, 1174, 1318, 1568], 0.08, 0.08);
   }

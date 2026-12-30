@@ -119,8 +119,12 @@ export function drawLcd(
 
   ctx.scale(width / LCD_W, height / LCD_H);
 
-  const santaShown = state.phase === "idle" || state.phase === "gameover" || state.santaVisible;
+  const reindeerShown = state.reindeerVisible && !state.santaVisible &&
+    state.phase !== "idle" && state.phase !== "gameover";
+  const santaShown = !reindeerShown &&
+    (state.phase === "idle" || state.phase === "gameover" || state.santaVisible);
   drawSanta(ctx, santaShown, timeMs);
+  drawReindeer(ctx, reindeerShown, timeMs);
   drawCharacter(ctx, state, face, timeMs);
   // Branch baubles stay above the stocking and arm so every chute remains readable.
   drawOrnaments(ctx, state, timeMs);
@@ -284,6 +288,192 @@ function drawSanta(ctx: CanvasRenderingContext2D, visible: boolean, timeMs: numb
   ctx.arc(25, 17, 6.6, 0, Math.PI * 2);
   ctx.fill();
 
+  ctx.restore();
+}
+
+function drawReindeer(ctx: CanvasRenderingContext2D, visible: boolean, timeMs: number): void {
+  if (!visible) return;
+  const hop = -Math.abs(Math.sin(timeMs / 145)) * 2.2;
+  ctx.save();
+  ctx.translate(30, 16 + hop + 1);
+  ctx.scale(0.82, 0.82);
+  // Fit the antlers and ears inside the upper corner of the screen.
+  ctx.translate(10, 3);
+  ctx.scale(0.9, 0.9);
+  ctx.rotate(Math.sin(timeMs / 190) * 0.045);
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+
+  // Branching antlers.
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.scale(side, 1);
+    ctx.beginPath();
+    ctx.moveTo(10, -5);
+    ctx.lineTo(18, -13);
+    ctx.lineTo(25, -12);
+    ctx.lineTo(31, -18);
+    ctx.moveTo(18, -13);
+    ctx.lineTo(12, -18);
+    ctx.moveTo(26, -15);
+    ctx.lineTo(39, -18);
+    ctx.moveTo(31, -16);
+    ctx.lineTo(36, -21);
+    ctx.strokeStyle = "#3c2418";
+    ctx.lineWidth = 5.5;
+    ctx.stroke();
+    ctx.strokeStyle = "#e8c58d";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Ears.
+    ctx.fillStyle = "#a96535";
+    ctx.strokeStyle = "#3c2418";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(15, 1);
+    ctx.quadraticCurveTo(31, -10, 35, 1);
+    ctx.quadraticCurveTo(31, 11, 16, 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#f0b18d";
+    ctx.beginPath();
+    ctx.ellipse(26, 2, 5.5, 2.4, -0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Neck and green festive scarf.
+  ctx.fillStyle = "#9d5c30";
+  ctx.strokeStyle = "#3c2418";
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(-15, 25);
+  ctx.lineTo(-23, 53);
+  ctx.quadraticCurveTo(0, 61, 23, 53);
+  ctx.lineTo(15, 25);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#36b66b";
+  ctx.beginPath();
+  ctx.moveTo(-17, 33);
+  ctx.quadraticCurveTo(0, 43, 17, 33);
+  ctx.lineTo(18, 42);
+  ctx.quadraticCurveTo(0, 52, -19, 42);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(10, 42);
+  ctx.lineTo(24, 55);
+  ctx.lineTo(13, 57);
+  ctx.lineTo(3, 45);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Head.
+  ctx.fillStyle = "#b8723d";
+  ctx.beginPath();
+  ctx.moveTo(-20, 5);
+  ctx.quadraticCurveTo(-23, -10, -8, -9);
+  ctx.lineTo(-3, -14);
+  ctx.lineTo(3, -9);
+  ctx.quadraticCurveTo(23, -10, 21, 7);
+  ctx.quadraticCurveTo(22, 27, 13, 35);
+  ctx.quadraticCurveTo(0, 43, -13, 35);
+  ctx.quadraticCurveTo(-22, 26, -20, 5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Muzzle and toothy grin.
+  ctx.fillStyle = "#f5d7ad";
+  ctx.beginPath();
+  ctx.ellipse(0, 27, 16, 11, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#3c211a";
+  ctx.beginPath();
+  ctx.moveTo(-9, 28);
+  ctx.quadraticCurveTo(1, 32, 10, 27);
+  ctx.quadraticCurveTo(7, 38, -1, 37);
+  ctx.quadraticCurveTo(-7, 36, -9, 28);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#fffdf2";
+  ctx.fillRect(-4, 30, 4, 3.5);
+  ctx.fillRect(0.5, 30, 4, 3.3);
+
+  // Mischievous eyes, one slightly squinting.
+  ctx.fillStyle = "#ffffff";
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.ellipse(-8, 10, 7, 8.5, -0.08, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(8, 10, 7, 6.5, 0.1, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#1d1713";
+  ctx.beginPath();
+  ctx.arc(-5.5, 10, 3.1, 0, Math.PI * 2);
+  ctx.arc(10.5, 10, 3, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = "#3c2418";
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(-15, -1);
+  ctx.lineTo(-4, 1);
+  ctx.moveTo(3, 3);
+  ctx.lineTo(14, 0);
+  ctx.stroke();
+
+  // Rudolph's red nose.
+  ctx.fillStyle = "#ff3040";
+  ctx.beginPath();
+  ctx.arc(0, 21, 5.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#7d1420";
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.fillStyle = "#ffe4df";
+  ctx.beginPath();
+  ctx.arc(-1.6, 19.5, 1.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Speed marks beside the same upper-left corner.
+  ctx.save();
+  const pulse = Math.sin(timeMs / 110);
+  ctx.strokeStyle = "#ffe14d";
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(72 + pulse * 2, 30);
+  ctx.lineTo(91 + pulse * 2, 30);
+  ctx.moveTo(69 - pulse * 2, 39);
+  ctx.lineTo(84 - pulse * 2, 39);
+  ctx.moveTo(75 + pulse * 2, 48);
+  ctx.lineTo(93 + pulse * 2, 48);
+  ctx.stroke();
+
+  ctx.fillStyle = "#ffe14d";
+  ctx.beginPath();
+  ctx.moveTo(111, 17);
+  ctx.lineTo(103, 29);
+  ctx.lineTo(110, 29);
+  ctx.lineTo(106, 40);
+  ctx.lineTo(119, 25);
+  ctx.lineTo(112, 25);
+  ctx.closePath();
+  ctx.fill();
   ctx.restore();
 }
 

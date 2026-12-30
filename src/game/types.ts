@@ -19,6 +19,7 @@ export interface GameSnapshot {
   eggInDanger: ChuteId | null;
   crushedSide: Side | null;
   santaVisible: boolean;
+  reindeerVisible: boolean;
   waitLoopMax: number;
   frostBauble: FrostBauble | null;
   frostSlowLeftMs: number;

@@ -11,8 +11,9 @@ function advanceOneTick(g: EggEngine): void {
   const internal = g as unknown as {
     stepAccum: number;
     santaTimer: number;
-    santaPending: boolean;
-    santaDelayTimer: number;
+    santaCooldownMs: number;
+    reindeerTimer: number;
+    reindeerCooldownMs: number;
   };
   const before = g.eggTicks;
   for (let guard = 0; guard < 10000 && g.eggTicks === before; guard += 1) {
@@ -20,7 +21,11 @@ function advanceOneTick(g: EggEngine): void {
     let remaining = (g.effectiveWaitLoopMax() + 1) * 18 - internal.stepAccum;
     if (g.frostSlowLeftMs > 0) remaining = Math.min(remaining, g.frostSlowLeftMs);
     if (g.santaVisible) remaining = Math.min(remaining, Math.max(0, 10000 - internal.santaTimer));
-    else if (internal.santaPending) remaining = Math.min(remaining, Math.max(0, 5000 - internal.santaDelayTimer));
+    else if (!g.santaVisible && !g.reindeerVisible && internal.santaTimer < internal.santaCooldownMs) remaining = Math.min(remaining, internal.santaCooldownMs - internal.santaTimer);
+    const reindeerBoundary = g.reindeerVisible
+      ? 10000 - internal.reindeerTimer
+      : internal.reindeerCooldownMs - internal.reindeerTimer;
+    if (reindeerBoundary > 0) remaining = Math.min(remaining, reindeerBoundary);
     if (remaining <= 0) remaining = 0.001;
     g.update(remaining);
   }
@@ -421,194 +426,80 @@ describe("bonus mini-scenes", () => {
 });
 
 describe("EggEngine Santa schedule", () => {
-  function setup() {
+  function setup(random: () => number = () => 0.1) {
     let peeks = 0;
-    const e = new EggEngine({
-      rng: () => 0.1,
-      events: { onSantaPeek: () => { peeks += 1; } },
-    });
+    const e = new EggEngine({ rng: random, events: { onSantaPeek: () => { peeks += 1; } } });
     e.start("B");
-    // Hold baubles in place so each test controls the on-screen situation.
     e.waitLoopMax = 1_000_000;
-    const setBoard = (...positions: ChuteId[]) => {
-      e.chutes = emptyChutes();
-      for (const chute of positions) {
-        const slot = e.chutes[chute].findIndex((active) => !active);
-        e.chutes[chute][slot] = true;
-      }
-    };
-    const delayState = () => {
-      const state = e as unknown as { santaPending: boolean; santaDelayTimer: number };
-      return { pending: state.santaPending, elapsed: state.santaDelayTimer };
-    };
-    return { e, setBoard, delayState, peeks: () => peeks };
+    const internal = e as unknown as { santaCooldownMs: number; santaTimer: number };
+    return { e, internal, peeks: () => peeks };
   }
 
-  it.each<{ positions: ChuteId[] }>([
-    { positions: [] },
-    { positions: ["leftUp"] },
-    { positions: ["leftUp", "leftDown"] },
-    { positions: ["rightUp"] },
-    { positions: ["rightUp", "rightDown"] },
-  ])("keeps Santa hidden with few baubles on one side ($positions), even with 2 broken baubles", ({ positions }) => {
-    const { e, setBoard, delayState, peeks } = setup();
-    setBoard(...positions);
-    e.missCounter = 2;
-    e.update(15000);
-    expect(e.santaVisible).toBe(false);
-    expect(delayState()).toEqual({ pending: false, elapsed: 0 });
+  it.each([0, 0.5, 0.99, 0.99999])("shows Santa after a random 30–60 seconds regardless of baubles (random %s)", (value) => {
+    let random = value;
+    const { e, internal, peeks } = setup(() => random);
+    const first = 30000 + Math.floor(value * 30000);
+    expect(internal.santaCooldownMs).toBe(first);
+    expect(first).toBeGreaterThanOrEqual(30000);
+    expect(first).toBeLessThanOrEqual(60000);
+    expect(Object.values(e.chutes).some((chute) => chute.some(Boolean))).toBe(false);
 
-    e.update(10000);
+    e.update(first - 1);
     expect(e.santaVisible).toBe(false);
-    expect(delayState()).toEqual({ pending: false, elapsed: 0 });
-    expect(peeks()).toBe(0);
-  });
-
-  it.each<{ positions: ChuteId[] }>([
-    { positions: ["leftUp", "rightDown", "rightUp"] },
-    { positions: ["leftUp", "leftUp", "leftDown"] },
-  ])("keeps Santa hidden with 3 active baubles ($positions)", ({ positions }) => {
-    const { e, setBoard, delayState, peeks } = setup();
-    setBoard(...positions);
-    e.update(15000);
-    expect(e.santaVisible).toBe(false);
-    expect(delayState()).toEqual({ pending: false, elapsed: 0 });
-
-    e.update(10000);
-    expect(e.santaVisible).toBe(false);
-    expect(delayState()).toEqual({ pending: false, elapsed: 0 });
-    expect(peeks()).toBe(0);
-  });
-
-  it("starts the 5s Santa delay with more than 4 active baubles", () => {
-    const { e, setBoard, delayState, peeks } = setup();
-    setBoard("leftUp", "leftDown", "rightUp", "rightDown", "leftUp");
-    e.update(15000);
-    expect(e.santaVisible).toBe(false);
-    expect(delayState()).toEqual({ pending: true, elapsed: 0 });
-    e.update(4999);
-    expect(e.santaVisible).toBe(false);
-    expect(delayState()).toEqual({ pending: true, elapsed: 4999 });
     expect(peeks()).toBe(0);
     e.update(1);
     expect(e.santaVisible).toBe(true);
     expect(peeks()).toBe(1);
-  });
 
-  it("shows Santa 5s after 4 baubles trigger it, keeps him for 10s, then starts a new 15s cooldown", () => {
-    const { e, setBoard, delayState, peeks } = setup();
-    setBoard("leftUp", "leftUp", "leftDown", "rightUp");
-    e.update(14999);
-    expect(e.santaVisible).toBe(false);
-    expect(delayState()).toEqual({ pending: false, elapsed: 0 });
-
-    e.update(1);
-    expect(e.santaVisible).toBe(false);
-    expect(delayState()).toEqual({ pending: true, elapsed: 0 });
-    expect(peeks()).toBe(0);
-
-    e.update(4999);
-    expect(e.santaVisible).toBe(false);
-    expect(peeks()).toBe(0);
-    e.update(1);
-    expect(e.santaVisible).toBe(true);
-    expect(delayState()).toEqual({ pending: false, elapsed: 0 });
-    expect(peeks()).toBe(1);
-
-    e.update(5000);
-    expect(e.santaVisible).toBe(true);
-    e.update(4999);
+    random = value === 0 ? 0.99 : 0;
+    e.update(9999);
     expect(e.santaVisible).toBe(true);
     e.update(1);
     expect(e.santaVisible).toBe(false);
 
-    e.update(14999);
+    const second = 30000 + Math.floor(random * 30000);
+    expect(internal.santaCooldownMs).toBe(second);
+    e.update(second - 1);
     expect(e.santaVisible).toBe(false);
-    expect(delayState()).toEqual({ pending: false, elapsed: 0 });
     e.update(1);
-    expect(e.santaVisible).toBe(false);
-    expect(delayState()).toEqual({ pending: true, elapsed: 0 });
-    expect(peeks()).toBe(1);
-
-    e.update(5000);
+    if (e.reindeerVisible) {
+      expect(e.santaVisible).toBe(false);
+      for (let t = 0; t < 10001 && e.reindeerVisible; t += 1) e.update(1);
+      if (!e.santaVisible) e.update(1);
+    }
     expect(e.santaVisible).toBe(true);
     expect(peeks()).toBe(2);
+
+    random = value;
+    e.start("A");
+    expect(e.santaVisible).toBe(false);
+    expect(internal.santaTimer).toBe(0);
+    expect(internal.santaCooldownMs).toBe(first);
   });
 
-  it("ignores up to 3 baubles on opposite sides and shows Santa 5s after 4 baubles, even if the board is cleared meanwhile", () => {
-    const { e, setBoard, delayState, peeks } = setup();
-    setBoard();
-    e.update(20000);
-    expect(delayState()).toEqual({ pending: false, elapsed: 0 });
-
-    setBoard("leftUp");
-    e.update(100);
-    expect(delayState()).toEqual({ pending: false, elapsed: 0 });
-
-    setBoard("leftUp", "rightDown");
-    e.update(1);
-    expect(e.santaVisible).toBe(false);
-    expect(delayState()).toEqual({ pending: false, elapsed: 0 });
-
-    e.update(10000);
-    expect(e.santaVisible).toBe(false);
-    expect(delayState()).toEqual({ pending: false, elapsed: 0 });
-    expect(peeks()).toBe(0);
-
-    setBoard("leftDown", "rightUp");
-    e.update(10000);
-    expect(e.santaVisible).toBe(false);
-    expect(delayState()).toEqual({ pending: false, elapsed: 0 });
-    expect(peeks()).toBe(0);
-
-    setBoard("leftUp", "rightDown", "rightUp");
-    e.update(10000);
-    expect(e.santaVisible).toBe(false);
-    expect(delayState()).toEqual({ pending: false, elapsed: 0 });
-    expect(peeks()).toBe(0);
-
-    setBoard("leftUp", "rightDown", "rightUp", "leftDown");
-    e.update(1);
-    expect(e.santaVisible).toBe(false);
-    expect(delayState()).toEqual({ pending: true, elapsed: 0 });
-
-    setBoard();
-    e.update(4999);
+  it("resets the Santa cooldown when a new game starts", () => {
+    const { e, internal, peeks } = setup(() => 0);
+    e.update(29000);
+    e.start("A");
+    e.waitLoopMax = 1_000_000;
+    expect(internal.santaTimer).toBe(0);
+    e.update(5000);
     expect(e.santaVisible).toBe(false);
     expect(peeks()).toBe(0);
-    e.update(1);
+    e.update(25000);
     expect(e.santaVisible).toBe(true);
     expect(peeks()).toBe(1);
   });
 
-  it("clears a pending Santa delay when a new game starts", () => {
-    const { e, setBoard, delayState, peeks } = setup();
-    setBoard("leftUp", "rightDown", "rightUp", "leftDown");
-    e.update(15000);
-    e.update(2000);
-    expect(delayState()).toEqual({ pending: true, elapsed: 2000 });
-
-    e.start("A");
-    e.waitLoopMax = 1_000_000;
-    expect(delayState()).toEqual({ pending: false, elapsed: 0 });
-    e.update(5000);
-    expect(e.santaVisible).toBe(false);
-    expect(peeks()).toBe(0);
-  });
-
-  it("freezes the pending Santa delay outside active play", () => {
-    const { e, setBoard, delayState, peeks } = setup();
-    setBoard("leftUp", "rightDown", "rightUp", "leftDown");
-    e.update(15000);
-    e.update(1000);
+  it("freezes the Santa cooldown outside active play", () => {
+    const { e, peeks } = setup(() => 0);
+    e.update(29000);
     e.phase = "bonus";
     e.update(3000);
-    expect(delayState()).toEqual({ pending: true, elapsed: 1000 });
-    expect(peeks()).toBe(0);
-    e.phase = "playing";
-    e.update(3999);
     expect(e.santaVisible).toBe(false);
-    expect(peeks()).toBe(0);
+    e.phase = "playing";
+    e.update(999);
+    expect(e.santaVisible).toBe(false);
     e.update(1);
     expect(e.santaVisible).toBe(true);
     expect(peeks()).toBe(1);
@@ -738,31 +629,21 @@ describe("EggEngine negative dtMs safety", () => {
     g.update(1000);
     expect(g.snapshot().playElapsedMs).toBe(1000);
 
-    // Negative and zero dt must not change Santa's armed or visible state either.
+    // Negative and zero dt must not change Santa's hidden or visible state either.
     g.waitLoopMax = 1_000_000;
     g.chutes = emptyChutes();
     g.missCounter = 0;
     g.halfMiss = false;
     g.debugSetSanta(false);
-    g.update(15000);
-    const armedElapsed = g.snapshot().playElapsedMs;
-    g.chutes.leftUp[0] = true;
-    g.chutes.rightUp[0] = true;
-    g.chutes.leftDown[0] = true;
-    g.chutes.rightDown[0] = true;
+    const santa = g as unknown as { santaCooldownMs: number; santaTimer: number };
+    g.update(santa.santaCooldownMs - santa.santaTimer - 1);
+    const elapsed = g.snapshot().playElapsedMs;
+    const santaElapsed = santa.santaTimer;
     g.update(-5);
     g.update(0);
     expect(g.santaVisible).toBe(false);
-    expect(g.snapshot().playElapsedMs).toBe(armedElapsed);
-    g.update(1);
-    expect(g.santaVisible).toBe(false);
-    const pendingElapsed = g.snapshot().playElapsedMs;
-    g.update(-5);
-    g.update(0);
-    expect(g.santaVisible).toBe(false);
-    expect(g.snapshot().playElapsedMs).toBe(pendingElapsed);
-    g.update(4999);
-    expect(g.santaVisible).toBe(false);
+    expect(g.snapshot().playElapsedMs).toBe(elapsed);
+    expect(santa.santaTimer).toBe(santaElapsed);
     g.update(1);
     expect(g.santaVisible).toBe(true);
     g.update(-5);
@@ -1617,5 +1498,237 @@ describe("EggEngine tempo relief", () => {
     g.missRecoveryLeft = 0;
     g.frostSlowLeftMs = 0;
     checkTick(g, 35);
+  });
+});
+
+
+describe("EggEngine reindeer event", () => {
+  function frozenGame(random: () => number = () => 0.5, onReindeerPeek?: () => void): EggEngine {
+    const g = new EggEngine({ rng: random, events: { onReindeerPeek } });
+    g.start("A");
+    // Keep baubles still so the game does not end while waiting for the event.
+    g.waitLoopMax = 1_000_000;
+    return g;
+  }
+
+  type Internal = {
+    reindeerTimer: number;
+    reindeerCooldownMs: number;
+    santaTimer: number;
+    santaCooldownMs: number;
+  };
+
+  for (const value of [0, 0.5, 0.999]) {
+    it("appears after a random cooldown of at least 60 seconds and stays 10 seconds (random " + value + ")", () => {
+      let peeks = 0;
+      const g = frozenGame(() => value, () => { peeks += 1; });
+      const internal = g as unknown as Internal;
+      const cooldown = 60000 + Math.floor(value * 30000);
+
+      expect(internal.reindeerCooldownMs).toBe(cooldown);
+      expect(g.reindeerVisible).toBe(false);
+      // Isolate reindeer timing; mutual exclusion is covered separately.
+      internal.santaCooldownMs = 1_000_000;
+      g.update(59999);
+      expect(g.reindeerVisible).toBe(false);
+      g.update(cooldown - 59999 - 1);
+      expect(g.reindeerVisible).toBe(false);
+      expect(peeks).toBe(0);
+
+      g.update(1);
+      expect(g.reindeerVisible).toBe(true);
+      expect(g.snapshot().reindeerVisible).toBe(true);
+      expect(peeks).toBe(1);
+
+      g.update(9999);
+      expect(g.reindeerVisible).toBe(true);
+      g.update(1);
+      expect(g.reindeerVisible).toBe(false);
+      expect(g.snapshot().reindeerVisible).toBe(false);
+      expect(internal.reindeerCooldownMs).toBeGreaterThanOrEqual(60000);
+      expect(internal.reindeerCooldownMs).toBeLessThanOrEqual(90000);
+
+      g.update(59999);
+      expect(g.reindeerVisible).toBe(false);
+      g.update(cooldown - 59999);
+      expect(g.reindeerVisible).toBe(true);
+      expect(peeks).toBe(2);
+    });
+  }
+
+  it("counts only active playing time", () => {
+    const g = frozenGame();
+    const internal = g as unknown as Internal;
+    g.update(1000);
+    g.phase = "bonus";
+    g.update(1000);
+    g.phase = "miss";
+    g.debugSetSanta(false);
+    (g as unknown as { pauseLeft: number }).pauseLeft = 5000;
+    g.update(1000);
+    expect(internal.reindeerTimer).toBe(1000);
+    g.phase = "playing";
+    g.update(1000);
+    expect(internal.reindeerTimer).toBe(2000);
+  });
+
+  it("waits for Santa to leave before the reindeer appears", () => {
+    let peeks = 0;
+    const g = frozenGame(() => 0, () => { peeks += 1; });
+    const internal = g as unknown as Internal;
+    g.update(59000);
+    g.debugSetSanta(true);
+    internal.santaTimer = 0;
+    g.update(5000);
+    expect(g.santaVisible).toBe(true);
+    expect(g.reindeerVisible).toBe(false);
+    expect(peeks).toBe(0);
+
+    g.update(4999);
+    expect(g.santaVisible).toBe(true);
+    expect(g.reindeerVisible).toBe(false);
+
+    g.update(1);
+    expect(g.santaVisible).toBe(false);
+    expect(g.reindeerVisible).toBe(true);
+    expect(peeks).toBe(1);
+  });
+
+  it("waits for the reindeer to leave before Santa appears", () => {
+    let santas = 0;
+    const g = new EggEngine({ rng: () => 0, events: { onSantaPeek: () => { santas += 1; } } });
+    g.start("B");
+    g.waitLoopMax = 1_000_000;
+    const internal = g as unknown as Internal;
+    internal.santaCooldownMs = 1_000_000;
+
+    g.update(60000);
+    expect(g.reindeerVisible).toBe(true);
+    internal.santaTimer = 0;
+    internal.santaCooldownMs = 5000;
+
+    g.update(5000);
+    expect(g.reindeerVisible).toBe(true);
+    expect(g.santaVisible).toBe(false);
+    g.update(4999);
+    expect(g.reindeerVisible).toBe(true);
+    expect(g.santaVisible).toBe(false);
+    expect(santas).toBe(0);
+
+    // Santa may appear on the frame the reindeer leaves or on the following frame.
+    g.update(1);
+    if (!g.santaVisible) g.update(1);
+    expect(g.reindeerVisible).toBe(false);
+    expect(g.santaVisible).toBe(true);
+    expect(santas).toBe(1);
+  });
+
+  it("never shows Santa and the reindeer together during a long game", () => {
+    let seed = 12345;
+    const rng = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    let clock = 0;
+    const starts: number[] = [];
+    const g = frozenGame(rng, () => { starts.push(clock); });
+    let hiddenAt = 0;
+    let wasVisible = false;
+    let santaSeen = false;
+
+    const ensureBaubles = () => {
+      g.chutes.leftMid[0] = true;
+      g.chutes.leftMid[1] = true;
+      g.chutes.rightMid[0] = true;
+      g.chutes.rightMid[1] = true;
+    };
+
+    for (clock = 250; clock <= 600000; clock += 250) {
+      ensureBaubles();
+      g.update(250);
+      expect(g.santaVisible && g.reindeerVisible).toBe(false);
+      if (g.santaVisible) santaSeen = true;
+      if (!wasVisible && g.reindeerVisible) {
+        expect(clock - hiddenAt).toBeGreaterThanOrEqual(60000);
+      }
+      if (wasVisible && !g.reindeerVisible) hiddenAt = clock;
+      wasVisible = g.reindeerVisible;
+    }
+    expect(starts.length).toBeGreaterThanOrEqual(5);
+    expect(santaSeen).toBe(true);
+  });
+
+  for (const mode of ["A", "B"] as const) {
+    it("speeds up ticks by about 15 percent without going below 12 in Game " + mode, () => {
+      const g = engine();
+      g.start(mode);
+      for (const base of [12, 13, 16, 20, 26, 30, 35]) {
+        g.waitLoopMax = base;
+        g.debugSetReindeer(false);
+        checkSpeed(g, base);
+
+        g.debugSetReindeer(true);
+        const expected = Math.max(12, Math.round((base + 1) * 0.85) - 1);
+        checkSpeed(g, expected);
+        expect(g.effectiveWaitLoopMax()).toBeGreaterThanOrEqual(12);
+        expect(g.waitLoopMax).toBe(base);
+
+        g.debugSetReindeer(false);
+        checkSpeed(g, base);
+      }
+
+      g.waitLoopMax = 29;
+      g.frostSlowLeftMs = 12000;
+      g.missRecoveryLeft = 10;
+      g.debugSetReindeer(true);
+      checkSpeed(g, Math.round(37 * 0.85) - 1);
+    });
+  }
+
+  function checkSpeed(g: EggEngine, expected: number): void {
+    expect(g.effectiveWaitLoopMax()).toBe(expected);
+    expect(g.snapshot().effectiveWaitLoopMax).toBe(expected);
+  }
+
+  it("uses the accelerated interval for actual game ticks", () => {
+    const g = engine();
+    g.start("A");
+    g.waitLoopMax = 39;
+    // 40 * 18 = 720 ms; 85% gives an interval of 34 * 18 = 612 ms.
+    g.debugSetReindeer(true);
+    expect(g.effectiveWaitLoopMax()).toBe(33);
+    g.update(33 * 18 + 17);
+    expect(g.eggTicks).toBe(0);
+    g.update(1);
+    expect(g.eggTicks).toBe(1);
+  });
+
+  it("resets the reindeer on restart and game over", () => {
+    const g = frozenGame(() => 0);
+    const internal = g as unknown as Internal;
+    internal.santaCooldownMs = 1_000_000;
+    g.update(60000);
+    expect(g.reindeerVisible).toBe(true);
+
+    g.start("B");
+    expect(g.reindeerVisible).toBe(false);
+    expect(internal.reindeerTimer).toBe(0);
+    expect(internal.reindeerCooldownMs).toBe(60000);
+
+    g.waitLoopMax = 1_000_000;
+    internal.santaCooldownMs = 1_000_000;
+    g.update(60000);
+    expect(g.reindeerVisible).toBe(true);
+    g.missCounter = 3;
+    g.halfMiss = false;
+    // Create a miss while retaining an otherwise valid game-over state.
+    g.debugForceMiss("leftUp");
+    g.missCounter = 3;
+    g.halfMiss = false;
+    g.update(1400);
+    expect(g.phase).toBe("gameover");
+    expect(g.reindeerVisible).toBe(false);
+    expect(internal.reindeerTimer).toBe(0);
+    expect(g.snapshot().reindeerVisible).toBe(false);
   });
 });

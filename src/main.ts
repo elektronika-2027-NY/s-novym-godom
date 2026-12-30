@@ -108,6 +108,7 @@ const engine = new EggEngine({
     },
     onMissStart: () => audio.baubleBreak(),
     onSantaPeek: () => audio.santaAppear(),
+    onReindeerPeek: () => audio.playReindeerPeek(),
     onHundred: (milestone) => audio.hundredFanfare(milestone),
     onBonusClear: () => audio.bonusChime(),
     onHalfHeal: () => audio.healBauble(),
