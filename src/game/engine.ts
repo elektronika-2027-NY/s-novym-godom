@@ -718,7 +718,7 @@ export class EggEngine {
   }
 
   private maybeSpawn(): ChuteId | null {
-    const limit = this.catSide !== null ? Math.round(this.maxEggs * 1.3) : this.blizzardActive ? Math.min(8, this.maxEggs + 1) : this.maxEggs;
+    const limit = this.catSide !== null ? this.maxEggs + 2 : this.blizzardActive ? Math.min(8, this.maxEggs + 1) : this.maxEggs;
     if (this.spawnedEggCounter >= limit) return null;
     if (this.spawnedEggCounter > 0 && !this.randomBit()) return null;
     const pool = this.liveChutes();
@@ -885,7 +885,7 @@ export class EggEngine {
   }
 
   private randomBit(): boolean {
-    return this.rng() < (this.catSide !== null ? 0.375 * 1.3 : this.blizzardActive ? 0.55 : 0.375);
+    return this.rng() < (this.catSide !== null ? 0.75 : this.blizzardActive ? 0.55 : 0.375);
   }
 
   private randomHen(): ChuteId {

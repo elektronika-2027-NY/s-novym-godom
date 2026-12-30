@@ -20,11 +20,11 @@ function setup(mode: GameKind = "B") {
   };
 }
 
-const caps: [number, number][] = [[2, 3], [3, 4], [4, 5], [5, 7], [6, 8], [7, 9]];
+const caps: [number, number][] = [[2, 4], [3, 5], [4, 6], [5, 7], [6, 8], [7, 9]];
 const sides: Side[] = ["left", "right"];
 
 describe("cat bauble density", () => {
-  it.each(sides)("raises spawn probability by 30% to 0.4875 while the cat is on the %s", (side) => {
+  it.each(sides)("raises spawn probability to 0.75 while the cat is on the %s", (side) => {
     const { g, internal, setRandom } = setup();
     setRandom(0.3749);
     expect(internal.randomBit()).toBe(true);
@@ -32,14 +32,14 @@ describe("cat bauble density", () => {
     expect(internal.randomBit()).toBe(false);
 
     g.debugSetCat(side);
-    for (const value of [0.375, 0.4874]) {
+    for (const value of [0.375, 0.4875, 0.5, 0.7499]) {
       setRandom(value);
       expect(internal.randomBit()).toBe(true);
       g.chutes = emptyChutes();
       g.spawnedEggCounter = 1;
       expect(internal.maybeSpawn()).not.toBeNull();
     }
-    for (const value of [0.375 * 1.3 + Number.EPSILON, 0.4876, 0.5, 0.5624]) {
+    for (const value of [0.75, 0.7501, 0.99]) {
       setRandom(value);
       expect(internal.randomBit()).toBe(false);
       g.chutes = emptyChutes();
@@ -62,7 +62,7 @@ describe("cat bauble density", () => {
     const { g, internal } = setup();
     g.maxEggs = base;
     g.debugSetCat(side);
-    expect(boosted).toBe(Math.round(base * 1.3));
+    expect(boosted).toBe(base + 2);
     for (let i = 0; i < boosted; i += 1) {
       // Free the starting positions between spawns while keeping the active count.
       for (const chute of CHUTES) g.chutes[chute][0] = false;
@@ -168,11 +168,11 @@ describe("cat bauble density", () => {
         expect(g.dropsOnLastTick).toBeLessThanOrEqual(1);
         expect(g.phase).toBe("playing");
         maxConcurrent = Math.max(maxConcurrent, g.spawnedEggCounter);
-        expect(g.spawnedEggCounter).toBeLessThanOrEqual(Math.round(g.maxEggs * 1.3));
+        expect(g.spawnedEggCounter).toBeLessThanOrEqual(g.maxEggs + 2);
         if (g.eggInDanger) g.setBasket(g.eggInDanger);
         expect(g.eggInDanger).toBeNull();
       }
-      expect(maxConcurrent).toBeGreaterThan(mode === "A" ? 6 : 7);
+      expect(maxConcurrent).toBe(g.maxEggs + 2);
     });
   }
 });
