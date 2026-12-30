@@ -1974,13 +1974,52 @@ describe("EggEngine new holiday events", () => {
     expect(g.goldenBauble).toBeNull();
   });
 
+  it.each([[0, 20], [0.5, 30], [0.999, 40]])("schedules crackers every 20–40 points (random %s)", (value, interval) => {
+    let random = value;
+    const g = frozen(() => random);
+    isolate(g);
+    expect(g.nextCrackerScore).toBe(interval);
+    const spawn = (g as unknown as { maybeSpawn: () => ChuteId | null }).maybeSpawn.bind(g);
+    const spawnFresh = () => {
+      g.chutes = emptyChutes();
+      g.spawnedEggCounter = 0;
+      return spawn();
+    };
+    g.nextFrostScore = 1000;
+    g.nextGoldenScore = 1000;
+    g.score = interval - 1;
+    spawnFresh();
+    expect(g.crackerBauble).toBeNull();
+
+    g.score = interval;
+    random = 0.999;
+    const first = spawnFresh();
+    expect(g.crackerBauble).toEqual({ chute: first, index: 0 });
+    expect(g.nextCrackerScore).toBe(interval + 40);
+
+    g.crackerBauble = null;
+    g.score = interval + 39;
+    spawnFresh();
+    expect(g.crackerBauble).toBeNull();
+
+    g.score = interval + 40;
+    random = 0;
+    const second = spawnFresh();
+    expect(g.crackerBauble).toEqual({ chute: second, index: 0 });
+    expect(g.nextCrackerScore).toBe(interval + 60);
+
+    random = value;
+    g.start("A");
+    expect(g.nextCrackerScore).toBe(interval);
+  });
+
   it("does not place golden or cracker on the same bauble as frost", () => {
     const g = frozen(() => 0);
     isolate(g);
     g.score = 80;
     g.nextFrostScore = 40;
     g.nextGoldenScore = 50;
-    g.nextCrackerScore = 45;
+    g.nextCrackerScore = 20;
     g.spawnedEggCounter = 0;
     const spawn = (g as unknown as { maybeSpawn: () => ChuteId | null }).maybeSpawn.bind(g);
     const chute = spawn();

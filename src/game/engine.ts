@@ -91,7 +91,7 @@ export class EggEngine {
   goldenBauble: SpecialBauble | null = null;
   nextGoldenScore = 50;
   crackerBauble: SpecialBauble | null = null;
-  nextCrackerScore = 45;
+  nextCrackerScore = 20;
   crackerPopSide: Side | null = null;
   private crackerPopLeft = 0;
   waitLoopMax = 35;
@@ -241,7 +241,7 @@ export class EggEngine {
     this.goldenBauble = null;
     this.nextGoldenScore = 50 + Math.floor(this.rng() * 31);
     this.crackerBauble = null;
-    this.nextCrackerScore = 45 + Math.floor(this.rng() * 36);
+    this.nextCrackerScore = 20 + Math.floor(this.rng() * 21);
     this.crackerPopSide = null;
     this.crackerPopLeft = 0;
   }
@@ -733,7 +733,7 @@ export class EggEngine {
     }
     if (!specialPlaced && this.crackerBauble === null && this.score >= this.nextCrackerScore) {
       this.crackerBauble = { chute: target, index: 0 };
-      this.nextCrackerScore = this.score + 45 + Math.floor(this.rng() * 36);
+      this.nextCrackerScore = this.score + 20 + Math.floor(this.rng() * 21);
     }
     return target;
   }
