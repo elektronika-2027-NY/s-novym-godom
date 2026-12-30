@@ -41,6 +41,8 @@ export interface EngineOptions {
 }
 
 const STEP_FRAME_MS = 18;
+export const GLOBAL_EVENT_GAP_MIN_MS = 3000;
+export const GLOBAL_EVENT_GAP_WINDOW_MS = 4000;
 const SANTA_VISIBLE_MS = 10000;
 const REINDEER_VISIBLE_MS = 10000;
 const REINDEER_MIN_COOLDOWN_MS = 60000;
@@ -124,6 +126,7 @@ export class EggEngine {
   private pauseLeft = 0;
   private santaTimer = 0;
   private santaCooldownMs = SANTA_MIN_HIDDEN_MS;
+  private globalEventGapLeftMs = 0;
   private playElapsedMs = 0;
   private catchFlashLeft = 0;
   private idleHenCounter = 0;
@@ -223,17 +226,18 @@ export class EggEngine {
     this.nextFrostScore = 40 + Math.floor(this.rng() * 31);
     this.reindeerVisible = false;
     this.reindeerTimer = 0;
-    this.reindeerCooldownMs = this.randomReindeerCooldown();
-    this.santaCooldownMs = this.randomSantaCooldown();
+    this.reindeerCooldownMs = 20000 + Math.floor(this.rng() * 80000);
+    this.santaCooldownMs = 15000 + Math.floor(this.rng() * 55000);
     this.snegurochkaVisible = false;
     this.snegurochkaTimer = 0;
-    this.snegurochkaCooldownMs = this.randomCooldown(SNEGUROCHKA_MIN_COOLDOWN_MS, SNEGUROCHKA_RANDOM_WINDOW_MS);
+    this.snegurochkaCooldownMs = 20000 + Math.floor(this.rng() * 100000);
     this.catSide = null;
     this.catTimer = 0;
-    this.catCooldownMs = this.randomCooldown(CAT_MIN_COOLDOWN_MS, CAT_RANDOM_WINDOW_MS);
+    this.catCooldownMs = 25000 + Math.floor(this.rng() * 95000);
     this.blizzardActive = false;
     this.blizzardTimer = 0;
-    this.blizzardCooldownMs = this.randomCooldown(BLIZZARD_MIN_COOLDOWN_MS, BLIZZARD_RANDOM_WINDOW_MS);
+    this.blizzardCooldownMs = 30000 + Math.floor(this.rng() * 110000);
+    this.globalEventGapLeftMs = 0;
     this.goldenBauble = null;
     this.nextGoldenScore = 50 + Math.floor(this.rng() * 31);
     this.crackerBauble = null;
@@ -248,6 +252,10 @@ export class EggEngine {
 
   private hasActiveGlobalEvent(): boolean {
     return this.santaVisible || this.reindeerVisible || this.snegurochkaVisible || this.catSide !== null || this.blizzardActive;
+  }
+
+  private canStartGlobalEvent(): boolean {
+    return !this.hasActiveGlobalEvent() && this.globalEventGapLeftMs <= 0;
   }
 
   private clearGlobalEvents(): void {
@@ -267,6 +275,7 @@ export class EggEngine {
     if (this.snegurochkaVisible) {
       this.snegurochkaTimer += dtMs;
       if (this.snegurochkaTimer >= SNEGUROCHKA_VISIBLE_MS) {
+        this.globalEventGapLeftMs = GLOBAL_EVENT_GAP_MIN_MS + Math.floor(this.rng() * GLOBAL_EVENT_GAP_WINDOW_MS);
         this.snegurochkaVisible = false;
         this.snegurochkaTimer = 0;
         this.snegurochkaCooldownMs = this.randomCooldown(SNEGUROCHKA_MIN_COOLDOWN_MS, SNEGUROCHKA_RANDOM_WINDOW_MS);
@@ -274,7 +283,7 @@ export class EggEngine {
       return;
     }
     this.snegurochkaTimer += dtMs;
-    if (this.snegurochkaTimer >= this.snegurochkaCooldownMs && !this.hasActiveGlobalEvent()) {
+    if (this.snegurochkaTimer >= this.snegurochkaCooldownMs && this.canStartGlobalEvent()) {
       this.snegurochkaVisible = true;
       this.snegurochkaTimer = 0;
       this.events.onSnegurochkaPeek?.();
@@ -285,6 +294,7 @@ export class EggEngine {
     if (this.catSide !== null) {
       this.catTimer += dtMs;
       if (this.catTimer >= CAT_VISIBLE_MS) {
+        this.globalEventGapLeftMs = GLOBAL_EVENT_GAP_MIN_MS + Math.floor(this.rng() * GLOBAL_EVENT_GAP_WINDOW_MS);
         this.catSide = null;
         this.catTimer = 0;
         this.catCooldownMs = this.randomCooldown(CAT_MIN_COOLDOWN_MS, CAT_RANDOM_WINDOW_MS);
@@ -292,7 +302,7 @@ export class EggEngine {
       return;
     }
     this.catTimer += dtMs;
-    if (this.catTimer >= this.catCooldownMs && !this.hasActiveGlobalEvent()) {
+    if (this.catTimer >= this.catCooldownMs && this.canStartGlobalEvent()) {
       this.catSide = this.rng() < 0.5 ? "left" : "right";
       this.catTimer = 0;
       this.events.onCatPeek?.(this.catSide);
@@ -303,6 +313,7 @@ export class EggEngine {
     if (this.blizzardActive) {
       this.blizzardTimer += dtMs;
       if (this.blizzardTimer >= BLIZZARD_VISIBLE_MS) {
+        this.globalEventGapLeftMs = GLOBAL_EVENT_GAP_MIN_MS + Math.floor(this.rng() * GLOBAL_EVENT_GAP_WINDOW_MS);
         this.blizzardActive = false;
         this.blizzardTimer = 0;
         this.blizzardCooldownMs = this.randomCooldown(BLIZZARD_MIN_COOLDOWN_MS, BLIZZARD_RANDOM_WINDOW_MS);
@@ -310,7 +321,7 @@ export class EggEngine {
       return;
     }
     this.blizzardTimer += dtMs;
-    if (this.blizzardTimer >= this.blizzardCooldownMs && !this.hasActiveGlobalEvent()) {
+    if (this.blizzardTimer >= this.blizzardCooldownMs && this.canStartGlobalEvent()) {
       this.blizzardActive = true;
       this.blizzardTimer = 0;
       this.events.onBlizzardStart?.();
@@ -381,13 +392,14 @@ export class EggEngine {
     if (this.reindeerVisible) {
       this.reindeerTimer += dtMs;
       if (this.reindeerTimer >= REINDEER_VISIBLE_MS) {
+        this.globalEventGapLeftMs = GLOBAL_EVENT_GAP_MIN_MS + Math.floor(this.rng() * GLOBAL_EVENT_GAP_WINDOW_MS);
         this.reindeerVisible = false;
         this.reindeerTimer = 0;
         this.reindeerCooldownMs = this.randomReindeerCooldown();
       }
     } else {
       this.reindeerTimer += dtMs;
-      if (this.reindeerTimer >= this.reindeerCooldownMs && !this.hasActiveGlobalEvent()) {
+      if (this.reindeerTimer >= this.reindeerCooldownMs && this.canStartGlobalEvent()) {
         this.reindeerVisible = true;
         this.reindeerTimer = 0;
         this.events.onReindeerPeek?.();
@@ -450,16 +462,18 @@ export class EggEngine {
       this.frostSlowLeftMs = Math.max(0, this.frostSlowLeftMs - dtMs);
     }
     if (this.phase === "playing") {
+      this.globalEventGapLeftMs = Math.max(0, this.globalEventGapLeftMs - dtMs);
       if (this.santaVisible) {
         this.santaTimer += dtMs;
         if (this.santaTimer >= SANTA_VISIBLE_MS) {
+          this.globalEventGapLeftMs = GLOBAL_EVENT_GAP_MIN_MS + Math.floor(this.rng() * GLOBAL_EVENT_GAP_WINDOW_MS);
           this.santaVisible = false;
           this.santaCooldownMs = this.randomSantaCooldown();
           this.santaTimer = Math.min(this.santaCooldownMs, this.santaTimer - SANTA_VISIBLE_MS);
         }
       } else {
         this.santaTimer = Math.min(this.santaCooldownMs, this.santaTimer + dtMs);
-        if (this.santaTimer >= this.santaCooldownMs && !this.hasActiveGlobalEvent()) {
+        if (this.santaTimer >= this.santaCooldownMs && this.canStartGlobalEvent()) {
           this.santaVisible = true;
           this.santaTimer = 0;
           this.events.onSantaPeek?.();
@@ -507,6 +521,7 @@ export class EggEngine {
           this.phase = "gameover";
           this.resetTempoRelief();
           this.clearGlobalEvents();
+          this.globalEventGapLeftMs = 0;
           this.pauseLeft = GAMEOVER_PAUSE_MS;
           this.events.onGameOver?.();
         } else {
@@ -555,6 +570,7 @@ export class EggEngine {
   }
 
   debugSetSanta(visible: boolean): void {
+    if (!visible && this.santaVisible) this.globalEventGapLeftMs = GLOBAL_EVENT_GAP_MIN_MS + Math.floor(this.rng() * GLOBAL_EVENT_GAP_WINDOW_MS);
     this.santaVisible = visible;
     if (visible) {
       this.reindeerVisible = false;
@@ -565,6 +581,7 @@ export class EggEngine {
   }
 
   debugSetReindeer(visible: boolean): void {
+    if (!visible && this.reindeerVisible) this.globalEventGapLeftMs = GLOBAL_EVENT_GAP_MIN_MS + Math.floor(this.rng() * GLOBAL_EVENT_GAP_WINDOW_MS);
     this.reindeerVisible = visible;
     this.reindeerTimer = 0;
     if (visible) {
@@ -578,6 +595,7 @@ export class EggEngine {
   }
 
   debugSetSnegurochka(visible: boolean): void {
+    if (!visible && this.snegurochkaVisible) this.globalEventGapLeftMs = GLOBAL_EVENT_GAP_MIN_MS + Math.floor(this.rng() * GLOBAL_EVENT_GAP_WINDOW_MS);
     if (visible) {
       this.clearGlobalEvents();
       this.snegurochkaVisible = true;
@@ -589,6 +607,7 @@ export class EggEngine {
   }
 
   debugSetCat(side: Side | null): void {
+    if (!side && this.catSide !== null) this.globalEventGapLeftMs = GLOBAL_EVENT_GAP_MIN_MS + Math.floor(this.rng() * GLOBAL_EVENT_GAP_WINDOW_MS);
     if (side) {
       this.clearGlobalEvents();
       this.catSide = side;
@@ -601,6 +620,7 @@ export class EggEngine {
   }
 
   debugSetBlizzard(active: boolean): void {
+    if (!active && this.blizzardActive) this.globalEventGapLeftMs = GLOBAL_EVENT_GAP_MIN_MS + Math.floor(this.rng() * GLOBAL_EVENT_GAP_WINDOW_MS);
     if (active) {
       this.clearGlobalEvents();
       this.blizzardActive = true;

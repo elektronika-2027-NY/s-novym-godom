@@ -358,13 +358,21 @@ export class PiezoAudio {
     this.beep(2794, 0.07, 0.045, "triangle", 0.41);
   }
 
-  /** Gentle fairy-tale bell chime for Snegurochka. */
+  /** Bouncy major-key arpeggio with an upward leap and a sparkling bell finish. */
   playSnegurochkaPeek(): void {
     if (!this.sfxEnabled || this.held) return;
-    const notes = [1318, 1568, 1760, 2093, 1760, 2349];
-    notes.forEach((freq, i) => {
-      this.beep(freq, 0.16, 0.045, i % 2 === 0 ? "sine" : "triangle", i * 0.07);
+    const arpeggio = [784, 988, 1175, 1568];
+    arpeggio.forEach((freq, i) => {
+      const delay = i * 0.055;
+      this.beep(freq, 0.065, 0.035, "square", delay);
+      this.beep(freq * 2, 0.055, 0.025, "triangle", delay);
     });
+    // Playful downward bounce, then a leap to the ringing final notes.
+    this.beep(1175, 0.06, 0.04, "square", 0.22);
+    this.beep(1319, 0.06, 0.04, "square", 0.28);
+    this.beep(2093, 0.20, 0.055, "triangle", 0.34);
+    this.beep(2637, 0.16, 0.040, "sine", 0.36);
+    this.beep(3136, 0.13, 0.030, "triangle", 0.40);
   }
 
   /** Playful 8-bit meow: pitch slides up, then down. */
