@@ -51,7 +51,7 @@ export class EggEngine {
   eggInDanger: ChuteId | null = null;
   crushedSide: Side | null = null;
   santaVisible = false;
-  waitLoopMax = 28;
+  waitLoopMax = 26;
   spawnedEggCounter = 0;
   maxEggs = 1;
   currentHen: ChuteId = "rightUp";
@@ -151,7 +151,7 @@ export class EggEngine {
     this.crushedSide = null;
     this.computeMaxEggs();
     this.currentHen = this.randomHen();
-    this.waitLoopMax = game === "A" ? 28 : 24;
+    this.waitLoopMax = 26;
     this.basket = "rightDown";
     this.stepAccum = 0;
     this.pauseLeft = 0;
@@ -443,7 +443,7 @@ export class EggEngine {
 
     if (prevHundreds !== nextHundreds) {
       if (nextHundreds % 10 !== 9) {
-        this.waitLoopMax = Math.min(28, this.waitLoopMax + 3);
+        this.waitLoopMax = Math.min(26, this.waitLoopMax + 3);
       }
       this.events.onHundred?.(this.score);
       if (this.score > 0 && this.score % 100 === 0) {

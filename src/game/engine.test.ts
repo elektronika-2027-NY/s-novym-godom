@@ -96,15 +96,15 @@ describe("EggEngine scoring and tempo", () => {
     expect(game.waitLoopMax).toBe(21);
   });
 
-  it("starts Game A at 28 and Game B at 24", () => {
+  it("starts Game A and Game B at 26", () => {
     const game = engine();
-    expect(game.waitLoopMax).toBe(28);
+    expect(game.waitLoopMax).toBe(26);
     game.start("A");
-    expect(game.waitLoopMax).toBe(28);
+    expect(game.waitLoopMax).toBe(26);
     game.start("B");
-    expect(game.waitLoopMax).toBe(24);
+    expect(game.waitLoopMax).toBe(26);
     game.start("A");
-    expect(game.waitLoopMax).toBe(28);
+    expect(game.waitLoopMax).toBe(26);
   });
 
   for (const mode of ["A", "B"] as const) {
@@ -118,7 +118,7 @@ describe("EggEngine scoring and tempo", () => {
         internal.applyScore();
         expect(game.score).toBe(score);
         if (score % 100 === 0) {
-          expect(game.waitLoopMax).toBe(Math.min(28, before + 3));
+          expect(game.waitLoopMax).toBe(Math.min(26, before + 3));
           expect(game.waitLoopMax).toBe(Math.max(9, hundredStart - 6));
           hundredStart = game.waitLoopMax;
         } else if (score % 10 === 0) {
@@ -133,8 +133,10 @@ describe("EggEngine scoring and tempo", () => {
         game.waitLoopMax = wait;
         internal.applyScore();
       };
-      scoreAt(100, 27);
-      expect(game.waitLoopMax).toBe(28);
+      scoreAt(100, 25);
+      expect(game.waitLoopMax).toBe(26);
+      scoreAt(100, 26);
+      expect(game.waitLoopMax).toBe(26);
       scoreAt(900, 10);
       expect(game.waitLoopMax).toBe(10);
       scoreAt(910, 6);
@@ -173,35 +175,39 @@ describe("EggEngine scoring and tempo", () => {
     });
   }
 
-  it("starts Game B more slowly and accelerates through the first hundreds", () => {
-    const game = engine();
-    const internal = game as unknown as { applyScore: () => void };
-    game.start("B");
-    const expected: Record<number, number> = {
-      0: 450, 90: 288, 100: 342, 190: 180, 200: 234, 290: 126, 300: 180,
-    };
-    for (let score = 0; score <= 300; score += 1) {
-      if (score > 0) internal.applyScore();
-      expect(game.score).toBe(score);
-      if (score in expected) {
-        expect((game.waitLoopMax + 1) * 18, "score " + score).toBe(expected[score]);
+  for (const mode of ["A", "B"] as const) {
+    it("starts Game " + mode + " at 486 ms and accelerates through the first hundreds", () => {
+      const game = engine();
+      const internal = game as unknown as { applyScore: () => void };
+      game.start(mode);
+      const expected: Record<number, number> = {
+        0: 486, 90: 324, 100: 378, 190: 216, 200: 270, 290: 126, 300: 180,
+      };
+      for (let score = 0; score <= 300; score += 1) {
+        if (score > 0) internal.applyScore();
+        expect(game.score).toBe(score);
+        expect(game.waitLoopMax).toBeLessThanOrEqual(26);
+        expect(game.waitLoopMax).toBeGreaterThanOrEqual(6);
+        if (score in expected) {
+          expect((game.waitLoopMax + 1) * 18, "score " + score).toBe(expected[score]);
+        }
       }
-    }
 
-    const timed = engine();
-    timed.start("B");
-    timed.update(449);
-    expect(timed.eggTicks).toBe(0);
-    timed.update(1);
-    expect(timed.eggTicks).toBe(1);
-  });
+      const timed = engine();
+      timed.start(mode);
+      timed.update(485);
+      expect(timed.eggTicks).toBe(0);
+      timed.update(1);
+      expect(timed.eggTicks).toBe(1);
+    });
+  }
 
-  it("starts Game B faster than Game A", () => {
+  it("starts Game A and Game B at the same speed", () => {
     const game = engine();
     game.start("A");
     const a = game.waitLoopMax;
     game.start("B");
-    expect(game.waitLoopMax).toBeLessThan(a);
+    expect(game.waitLoopMax).toBe(a);
   });
 
   it("keeps Game A on the four middle and lower chutes at every score", () => {
