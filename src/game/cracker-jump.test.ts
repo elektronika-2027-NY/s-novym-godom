@@ -2,16 +2,13 @@ import { describe, expect, it } from "vitest";
 import { CRACKER_JUMP_MS, EggEngine } from "./engine";
 import { activeChutes, chuteAt, type ChuteId, type GameKind } from "./types";
 
-type Case = [GameKind, ChuteId, ChuteId];
+type Case = [GameKind, ChuteId];
 
-const cases: Case[] = (["left", "right"] as const).flatMap((side): Case[] => [
-  ["A", chuteAt(side, 2), chuteAt(side, 1)],
-  ["A", chuteAt(side, 1), chuteAt(side, 0)],
-  ["A", chuteAt(side, 0), chuteAt(side, 0)],
-  ["B", chuteAt(side, 2), chuteAt(side, 1)],
-  ["B", chuteAt(side, 1), chuteAt(side, 0)],
-  ["B", chuteAt(side, 0), chuteAt(side, 0)],
-]);
+const cases: Case[] = (["A", "B"] as const).flatMap((game): Case[] =>
+  (["left", "right"] as const).flatMap((side): Case[] =>
+    [2, 1, 0].map((row): Case => [game, chuteAt(side, row)]),
+  ),
+);
 
 function newGame(game: GameKind): EggEngine {
   const g = new EggEngine({ rng: () => 0.1 });
@@ -39,14 +36,19 @@ function dodge(g: EggEngine): void {
 }
 
 describe("missed cracker startles the character", () => {
-  it.each(cases)("Game %s: %s moves to %s and keeps the side", (game, from, to) => {
+  it.each(cases)("Game %s: keeps the arm at %s throughout the jump", (game, from) => {
     const g = newGame(game);
     g.basket = from;
     dodge(g);
-    expect(g.basket).toBe(to);
+    expect(g.basket).toBe(from);
     expect(g.score).toBe(3);
     expect(g.crackerPopSide).not.toBeNull();
-    expect(g.snapshot().jumpLeftMs).toBe(CRACKER_JUMP_MS);
+    expect(g.snapshot().jumpLeftMs).toBe(180);
+    g.update(90);
+    expect(g.snapshot().basket).toBe(from);
+    g.update(90);
+    expect(g.snapshot().jumpLeftMs).toBe(0);
+    expect(g.snapshot().basket).toBe(from);
   });
 
   it.each((["A", "B"] as const).flatMap((game) =>
@@ -64,30 +66,68 @@ describe("missed cracker startles the character", () => {
     expect(g.halfMiss).toBe(true);
   });
 
-  it.each(["A", "B"] as const)("Game %s: advances only with active game time and ends after 300 ms", (game) => {
+  it.each(["A", "B"] as const)("Game %s: advances only with active game time and ends after 180 ms", (game) => {
     const g = newGame(game);
     dodge(g);
+    expect(CRACKER_JUMP_MS).toBe(180);
     g.update(100);
-    expect(g.snapshot().jumpLeftMs).toBe(200);
+    expect(g.snapshot().jumpLeftMs).toBe(80);
     g.update(0);
-    expect(g.snapshot().jumpLeftMs).toBe(200);
-    g.update(200);
+    expect(g.snapshot().jumpLeftMs).toBe(80);
+    g.update(79);
+    expect(g.snapshot().jumpLeftMs).toBe(1);
+    g.update(1);
     expect(g.snapshot().jumpLeftMs).toBe(0);
     g.update(16);
     expect(g.snapshot().jumpLeftMs).toBe(0);
   });
 
-  it("allows the player to move during the jump", () => {
-    const g = newGame("B");
-    g.basket = "leftDown";
+  it.each((["A", "B"] as const).flatMap((game) =>
+    [35, 12].map((speed): [GameKind, number] => [game, speed]),
+  ))("Game %s: jump ends within one tick when waitLoopMax is %i", (game, speed) => {
+    const g = newGame(game);
+    g.waitLoopMax = speed;
     dodge(g);
-    g.update(100);
-    g.setBasket("rightDown");
-    expect(g.basket).toBe("rightDown");
-    g.moveCatcher("left", "up");
-    expect(g.basket).toBe("leftMid");
-    expect(g.snapshot().jumpLeftMs).toBe(200);
+    const tickMs = (g.effectiveWaitLoopMax() + 1) * 18;
+    const ticks = g.eggTicks;
+    expect(g.snapshot().jumpLeftMs).toBe(180);
+    expect(g.snapshot().jumpLeftMs).toBeLessThanOrEqual(tickMs);
+    g.update(180);
+    expect(g.snapshot().jumpLeftMs).toBe(0);
+    expect(g.eggTicks).toBe(ticks);
   });
+
+  it.each(cases)("Game %s: controls from %s respond immediately during the jump", (game, from) => {
+    const g = newGame(game);
+    g.basket = from;
+    dodge(g);
+    expect(g.snapshot().jumpLeftMs).toBe(180);
+    g.setBasket("rightDown");
+    expect(g.snapshot().basket).toBe("rightDown");
+    expect(g.snapshot().jumpLeftMs).toBe(180);
+    g.moveCatcher("left", "up");
+    expect(g.snapshot().basket).toBe("leftMid");
+    expect(g.snapshot().jumpLeftMs).toBe(180);
+    g.update(90);
+    g.moveCatcher("right", "down");
+    expect(g.snapshot().basket).toBe("rightDown");
+    expect(g.snapshot().jumpLeftMs).toBe(90);
+    g.update(90);
+    expect(g.snapshot().jumpLeftMs).toBe(0);
+    expect(g.snapshot().basket).toBe("rightDown");
+  });
+
+  it.each(["A", "B"] as const)("Game %s: catching during a jump does not restart it", (game) => {
+    const g = newGame(game);
+    dodge(g);
+    g.update(60);
+    g.basket = "leftDown";
+    prepare(g, "rightDown");
+    g.setBasket("rightDown");
+    expect(g.phase).toBe("miss");
+    expect(g.snapshot().jumpLeftMs).toBe(120);
+  });
+
 
   it("clears the jump when starting a new game", () => {
     const g = newGame("A");
@@ -116,7 +156,7 @@ describe("missed cracker startles the character", () => {
     g.basket = "rightMid";
     dodge(g);
     expect(g.phase).toBe("bonus");
-    expect(g.basket).toBe("rightUp");
+    expect(g.basket).toBe("rightMid");
     expect(g.snapshot().jumpLeftMs).toBe(CRACKER_JUMP_MS);
     g.update(CRACKER_JUMP_MS);
     expect(g.snapshot().jumpLeftMs).toBe(0);
@@ -132,7 +172,8 @@ describe("missed cracker startles the character", () => {
     expect(g.basket).toBe(chuteAt(side, 0));
 
     g.setBasket(chuteAt(side, 2));
-    for (const row of [1, 0, 0]) {
+    for (const row of [2, 1, 0]) {
+      g.setBasket(chuteAt(side, row));
       dodge(g);
       expect(g.basket).toBe(chuteAt(side, row));
       expect(g.snapshot().jumpLeftMs).toBe(CRACKER_JUMP_MS);

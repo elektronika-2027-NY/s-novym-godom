@@ -1073,7 +1073,7 @@ function drawCharacter(
   ctx.save();
   const jumping = state.jumpLeftMs > 0 && state.phase !== "idle" && state.phase !== "gameover";
   const jumpProgress = Math.min(1, Math.max(0, 1 - state.jumpLeftMs / CRACKER_JUMP_MS));
-  const jumpOffset = jumping ? 18 * Math.sin(Math.PI * jumpProgress) : 0;
+  const jumpOffset = jumping ? 11 * Math.sin(Math.PI * jumpProgress) : 0;
   // Translate the whole character, including the head, hat, arms and stocking.
   ctx.translate(pose.x, pose.y - jumpOffset);
   ctx.scale(pose.flip ? -CHAR_SCALE : CHAR_SCALE, CHAR_SCALE);

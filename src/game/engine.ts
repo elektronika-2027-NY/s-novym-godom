@@ -1,8 +1,6 @@
 import {
   CHUTES,
   activeChutes,
-  chuteAt,
-  chuteRow,
   chuteSide,
   emptyChutes,
   isGameOver,
@@ -61,7 +59,7 @@ const BLIZZARD_VISIBLE_MS = 10000;
 const BLIZZARD_MIN_COOLDOWN_MS = 110000;
 const BLIZZARD_RANDOM_WINDOW_MS = 50000;
 const CRACKER_POP_MS = 650;
-export const CRACKER_JUMP_MS = 300;
+export const CRACKER_JUMP_MS = 180;
 const MISS_PAUSE_MS = 1400;
 const GAMEOVER_PAUSE_MS = 5600;
 export const BONUS_SCENE_MS = 4500;
@@ -362,11 +360,7 @@ export class EggEngine {
     this.crackerBauble = null;
     this.crackerPopSide = side;
     this.crackerPopLeft = CRACKER_POP_MS;
-    // The missed cracker startles the player: move one branch up on the same side.
-    const playerRow = chuteRow(this.basket);
-    if (playerRow > 0) {
-      this.basket = chuteAt(chuteSide(this.basket), playerRow - 1);
-    }
+    // The missed cracker only causes a short visual jump; the arm stays in place.
     this.jumpLeftMs = CRACKER_JUMP_MS;
     this.awardPoints(3);
     this.events.onCrackerDodge?.();

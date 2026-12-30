@@ -206,6 +206,11 @@ async function unlockAudio(): Promise<void> {
   await audio.unlock();
 }
 
+function unlockAudioInBackground(): void {
+  // Movement must never wait for the audio context or music to start.
+  void unlockAudio().catch(() => undefined);
+}
+
 async function lockLandscape(): Promise<void> {
   if (landscapeLockTried) return;
   landscapeLockTried = true;
@@ -418,7 +423,12 @@ async function cycleMusic(): Promise<void> {
 app.addEventListener("pointerdown", async (event) => {
   const target = event.target as HTMLElement;
   void lockLandscape();
-  await unlockAudio();
+  const movementHost = target.closest<HTMLElement>("[data-chute]");
+  if (movementHost && isChuteId(movementHost.dataset.chute)) {
+    unlockAudioInBackground();
+  } else {
+    await unlockAudio();
+  }
   if (orientationPaused && !target.closest("#gift-fab") && !target.closest("#fs-fab") && !target.closest(".modal-backdrop")) return;
   if (engine.bonusActive && !userPaused && !target.closest(".modal-backdrop") && !target.closest("#gift-fab") && !target.closest("#fs-fab") && !target.closest("#lang-switch") && !target.closest('[data-key="pause"]')) {
     consumeBonusInput();
@@ -461,7 +471,7 @@ app.addEventListener("pointerdown", async (event) => {
 canvas.addEventListener("pointerdown", async (event) => {
   void lockLandscape();
   if (orientationPaused || userPaused) return;
-  await unlockAudio();
+  unlockAudioInBackground();
   if (consumeBonusInput()) return;
   const rect = canvas.getBoundingClientRect();
   const x = event.clientX - rect.left;
@@ -532,7 +542,7 @@ window.addEventListener("keydown", async (event) => {
   if (!next && key === "ArrowRight") next = at("right", row);
   if (next) {
     event.preventDefault();
-    await unlockAudio();
+    unlockAudioInBackground();
     goToChute(next);
     return;
   }
