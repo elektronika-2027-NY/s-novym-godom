@@ -593,84 +593,102 @@ describe("EggEngine Santa schedule", () => {
   });
 });
 
-describe("EggEngine 50-point half-miss heal", () => {
-  it("heals half a broken bauble every 50 points", () => {
+describe("EggEngine 50-point full-miss heal", () => {
+  const catchPoint = (g: EggEngine, score: number) => {
+    g.phase = "playing";
+    g.debugSetScore(score - 1);
+    g.eggInDanger = "leftDown";
+    g.basket = "rightUp";
+    g.setBasket("leftDown");
+    expect(g.score).toBe(score);
+  };
+
+  const cases = [
+    { before: 0, counter: 0, half: false, after: 0, nextCounter: 0, nextHalf: false },
+    { before: 0.5, counter: 1, half: true, after: 0, nextCounter: 0, nextHalf: false },
+    { before: 1, counter: 1, half: false, after: 0, nextCounter: 0, nextHalf: false },
+    { before: 1.5, counter: 2, half: true, after: 0.5, nextCounter: 1, nextHalf: true },
+    { before: 2, counter: 2, half: false, after: 1, nextCounter: 1, nextHalf: false },
+    { before: 2.5, counter: 3, half: true, after: 1.5, nextCounter: 2, nextHalf: true },
+  ];
+
+  for (const mode of ["A", "B"] as const) {
+    for (const c of cases) {
+      it("heals " + c.before + " -> " + c.after + " misses every 50 points in Game " + mode, () => {
+        for (const score of [50, 100, 150, 250, 550]) {
+          let heals = 0;
+          let clears = 0;
+          const g = new EggEngine({
+            rng: () => 0.2,
+            events: {
+              onHalfHeal: () => { heals += 1; },
+              onBonusClear: () => { clears += 1; },
+            },
+          });
+          g.start(mode);
+          g.missCounter = c.counter;
+          g.halfMiss = c.half;
+          expect(missHalves(g.missCounter, g.halfMiss) / 2).toBe(c.before);
+
+          catchPoint(g, score - 1);
+          expect(g.missCounter).toBe(c.counter);
+          expect(g.halfMiss).toBe(c.half);
+          expect(heals).toBe(0);
+
+          catchPoint(g, score);
+          expect(g.missCounter).toBe(c.nextCounter);
+          expect(g.halfMiss).toBe(c.nextHalf);
+          expect(missHalves(g.missCounter, g.halfMiss) / 2).toBe(c.after);
+          expect(heals).toBe(c.before > 0 ? 1 : 0);
+          expect(clears).toBe(0);
+        }
+      });
+    }
+
+    for (const score of [200, 500]) {
+      it("clears all misses at " + score + " points in Game " + mode, () => {
+        for (const c of cases) {
+          let heals = 0;
+          let clears = 0;
+          const g = new EggEngine({
+            rng: () => 0.2,
+            events: {
+              onHalfHeal: () => { heals += 1; },
+              onBonusClear: () => { clears += 1; },
+            },
+          });
+          g.start(mode);
+          g.missCounter = c.counter;
+          g.halfMiss = c.half;
+          catchPoint(g, score);
+          expect(g.missCounter).toBe(0);
+          expect(g.halfMiss).toBe(false);
+          expect(clears).toBe(1);
+          expect(heals).toBe(0);
+        }
+      });
+    }
+  }
+
+  it("heals successive full misses on consecutive milestones", () => {
     const g = engine();
     g.start("A");
-    // Give 2.0 misses (missCounter=2, halfMiss=false)
     g.debugSetSanta(false);
     g.debugForceMiss();
     g.phase = "playing";
     g.debugForceMiss();
     g.phase = "playing";
     expect(g.missCounter).toBe(2);
-    expect(g.halfMiss).toBe(false);
 
-    // Catch 50th point: 2.0 -> 1.5 (missCounter=2, halfMiss=true)
-    g.debugSetScore(49);
-    g.eggInDanger = "leftDown";
-    g.basket = "rightUp";
-    g.setBasket("leftDown");
-    expect(g.score).toBe(50);
-    expect(g.missCounter).toBe(2);
-    expect(g.halfMiss).toBe(true);
-
-    // Catch 100th point: 1.5 -> 1.0 (missCounter=1, halfMiss=false)
-    g.debugSetScore(99);
-    g.eggInDanger = "leftDown";
-    g.basket = "rightUp";
-    g.setBasket("leftDown");
-    expect(g.score).toBe(100);
+    catchPoint(g, 50);
     expect(g.missCounter).toBe(1);
     expect(g.halfMiss).toBe(false);
-
-    // Catch 150th point: 1.0 -> 0.5 (missCounter=1, halfMiss=true)
-    g.phase = "playing";
-    g.debugSetScore(149);
-    g.eggInDanger = "leftDown";
-    g.basket = "rightUp";
-    g.setBasket("leftDown");
-    expect(g.score).toBe(150);
-    expect(g.missCounter).toBe(1);
-    expect(g.halfMiss).toBe(true);
-
-    // Catch 250th point: 0.5 -> 0.0 (missCounter=0, halfMiss=false)
-    g.debugSetScore(249);
-    g.eggInDanger = "leftDown";
-    g.basket = "rightUp";
-    g.setBasket("leftDown");
-    expect(g.score).toBe(250);
+    catchPoint(g, 100);
     expect(g.missCounter).toBe(0);
     expect(g.halfMiss).toBe(false);
-  });
-});
-
-describe("EggEngine onHalfHeal event", () => {
-  it("fires when a half-miss is healed and stays silent at zero misses", () => {
-    let heals = 0;
-    const g = new EggEngine({
-      rng: () => 0.2,
-      events: { onHalfHeal: () => { heals += 1; } },
-    });
-    g.start("A");
-    // Zero misses at 50 points -> no heal sound
-    g.debugSetScore(49);
-    g.eggInDanger = "leftDown";
-    g.basket = "rightUp";
-    g.setBasket("leftDown");
-    expect(heals).toBe(0);
-
-    // 1 miss at 150 points -> heals and fires onHalfHeal
-    g.debugSetSanta(false);
-    g.debugForceMiss();
-    g.phase = "playing";
-    g.debugSetScore(149);
-    g.eggInDanger = "leftDown";
-    g.basket = "rightUp";
-    g.setBasket("leftDown");
-    expect(heals).toBe(1);
-    expect(g.missCounter).toBe(1);
-    expect(g.halfMiss).toBe(true);
+    catchPoint(g, 150);
+    expect(g.missCounter).toBe(0);
+    expect(g.halfMiss).toBe(false);
   });
 });
 

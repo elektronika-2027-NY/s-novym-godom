@@ -418,17 +418,13 @@ export class EggEngine {
     }
   }
 
-  private healHalfMiss(): void {
+  private healFullMiss(): void {
     if (this.missCounter <= 0) {
       this.halfMiss = false;
       return;
     }
-    if (this.halfMiss) {
-      this.missCounter -= 1;
-      this.halfMiss = false;
-    } else {
-      this.halfMiss = true;
-    }
+    this.missCounter -= 1;
+    if (this.missCounter === 0) this.halfMiss = false;
     this.events.onHalfHeal?.();
   }
 
@@ -462,7 +458,7 @@ export class EggEngine {
       this.halfMiss = false;
       this.events.onBonusClear?.();
     } else if (this.score > 0 && this.score % 50 === 0) {
-      this.healHalfMiss();
+      this.healFullMiss();
     }
 
     if (this.game === "A" && this.score > this.bestA) this.bestA = this.score;
