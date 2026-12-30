@@ -2,15 +2,15 @@ import { describe, expect, it } from "vitest";
 import { MUSIC_TRACKS } from "./piezo";
 
 describe("New Year music tracks", () => {
-  it("cycles seven melodies ending with Сани-турбо", () => {
+  it("cycles seven melodies ending with Аркада 4", () => {
     expect(MUSIC_TRACKS.map((track) => track.title)).toEqual([
       "CLASSIC",
-      "ARCADE",
+      "ARCADE 1",
       "WALTZ",
       "JINGLE",
-      "SNOW SPRINT",
-      "NEON TREE",
-      "TURBO SLEIGH",
+      "ARCADE 2",
+      "ARCADE 3",
+      "ARCADE 4",
     ]);
     expect(MUSIC_TRACKS.map((track) => track.src)).toEqual([
       "./audio/ny_jingle_01_classic.mp3",

@@ -164,12 +164,12 @@ const MUSIC_VOLUME = 0.4;
 
 export const MUSIC_TRACKS = [
   { id: 0, title: "CLASSIC", src: "./audio/ny_jingle_01_classic.mp3" },
-  { id: 1, title: "ARCADE", src: "./audio/ny_jingle_02_arcade.mp3" },
+  { id: 1, title: "ARCADE 1", src: "./audio/ny_jingle_02_arcade.mp3" },
   { id: 2, title: "WALTZ", src: "./audio/ny_jingle_03_waltz.mp3" },
   { id: 3, title: "JINGLE", src: "./audio/ny_jingle_04_jingle_bells.mp3" },
-  { id: 4, title: "SNOW SPRINT", src: "./audio/ny_jingle_05_snow_sprint.mp3" },
-  { id: 5, title: "NEON TREE", src: "./audio/ny_jingle_06_neon_tree.mp3" },
-  { id: 6, title: "TURBO SLEIGH", src: "./audio/ny_jingle_07_turbo_sleigh.mp3" },
+  { id: 4, title: "ARCADE 2", src: "./audio/ny_jingle_05_snow_sprint.mp3" },
+  { id: 5, title: "ARCADE 3", src: "./audio/ny_jingle_06_neon_tree.mp3" },
+  { id: 6, title: "ARCADE 4", src: "./audio/ny_jingle_07_turbo_sleigh.mp3" },
 ] as const;
 
 export type AudioMode = "all" | "sfx" | "off";

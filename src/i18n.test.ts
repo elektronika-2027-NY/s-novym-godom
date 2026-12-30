@@ -15,10 +15,10 @@ describe("i18n", () => {
     expect(STRINGS.ru.tracks).toHaveLength(7);
     expect(STRINGS.en.tracks).toHaveLength(7);
     expect(STRINGS.ru.tracks).toEqual([
-      "Классика", "Аркада", "Вальс", "Бубенцы", "Снежный спринт", "Неон-ёлка", "Сани-турбо",
+      "Классика", "Аркада 1", "Вальс", "Бубенцы", "Аркада 2", "Аркада 3", "Аркада 4",
     ]);
     expect(STRINGS.en.tracks).toEqual([
-      "CLASSIC", "ARCADE", "WALTZ", "JINGLE", "SNOW SPRINT", "NEON TREE", "TURBO SLEIGH",
+      "CLASSIC", "ARCADE 1", "WALTZ", "JINGLE", "ARCADE 2", "ARCADE 3", "ARCADE 4",
     ]);
   });
 
