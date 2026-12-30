@@ -1,4 +1,5 @@
 import "./styles.css";
+import { trackTitleAlpha, type TrackTitleNotice } from "./render/trackTitle";
 import { MUSIC_TRACKS, PiezoAudio, nextMusicVolume } from "./audio/piezo";
 import { shuffleAfterMiss, shuffleToggleTrack, type MusicStyle } from "./audio/musicLibrary";
 import { EggEngine } from "./game/engine";
@@ -208,7 +209,7 @@ function loop(ts: number): void {
   lastTs = ts;
   if (!sceneFrozen && !orientationPaused && !userPaused) engine.update(dt);
   if (userPaused && (engine.phase === "idle" || engine.phase === "gameover")) setUserPaused(false);
-  drawLcd(ctx, canvas.clientWidth, canvas.clientHeight, engine.snapshot(), face, ts, lcdBackground, userPaused, currentLang, musicModeBadge());
+  drawLcd(ctx, canvas.clientWidth, canvas.clientHeight, engine.snapshot(), face, ts, lcdBackground, userPaused, currentLang, musicModeBadge(), trackTitleNotice());
   requestAnimationFrame(loop);
 }
 
@@ -426,6 +427,22 @@ function cycleSound(): void {
   updateSoundLabel();
 }
 
+let trackTitleShownAt: number | null = null;
+
+function showTrackTitle(): void {
+  trackTitleShownAt = performance.now();
+}
+
+function trackTitleNotice(): TrackTitleNotice | null {
+  if (trackTitleShownAt === null) return null;
+  const alpha = trackTitleAlpha(Math.max(0, performance.now() - trackTitleShownAt));
+  if (alpha <= 0) {
+    trackTitleShownAt = null;
+    return null;
+  }
+  return { text: MUSIC_TRACKS[musicTrack]!.title, alpha };
+}
+
 /** Subtle LCD badge: current style, plus a quiet shuffle mark when «Случайный» is on. */
 function musicModeBadge(): string {
   const tr = STRINGS[currentLang];
@@ -465,6 +482,7 @@ async function cycleMusic(): Promise<void> {
   musicTrack = (musicTrack + 1) % MUSIC_TRACKS.length;
   saveMusicTrack(musicTrack);
   updateMusicLabel();
+  showTrackTitle();
   await audio.setTrack(musicTrack);
 }
 
@@ -478,6 +496,7 @@ async function toggleShuffle(): Promise<void> {
     musicTrack = next;
     saveMusicTrack(musicTrack);
     updateMusicLabel();
+    showTrackTitle();
     await audio.setTrack(musicTrack);
   }
 }
@@ -488,10 +507,12 @@ async function shuffleOnMiss(): Promise<void> {
   musicTrack = next;
   saveMusicTrack(musicTrack);
   updateMusicLabel();
+  showTrackTitle();
   await audio.setTrack(musicTrack);
 }
 
 async function toggleMusicStyle(): Promise<void> {
+  showTrackTitle();
   musicStyle = await audio.toggleStyle();
   saveMusicStyle(musicStyle);
   updateMusicControlLabels();

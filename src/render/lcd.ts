@@ -4,6 +4,7 @@ import { drawCroppedFace } from "../personalization/crop";
 import type { ResolvedProfile } from "../personalization/profile";
 import { drawBonusScene } from "./bonusScene";
 import { CRACKER_JUMP_MS } from "../game/engine";
+import type { TrackTitleNotice } from "./trackTitle";
 
 export const LCD_W = 788;
 export const LCD_H = 495;
@@ -112,6 +113,7 @@ export function drawLcd(
   paused = false,
   lang: Lang = "ru",
   musicBadge = "",
+  trackTitle: TrackTitleNotice | null = null,
 ): void {
   ctx.save();
   ctx.clearRect(0, 0, width, height);
@@ -140,6 +142,17 @@ export function drawLcd(
   drawHud(ctx, state, timeMs, lang, musicBadge);
   drawPhaseBanner(ctx, state, paused, lang);
   if (state.phase === "bonus") drawBonusScene(ctx, state, face, lang);
+  if (trackTitle && trackTitle.alpha > 0) {
+    // Bottom centre, below the snow line, between the game label and the music badge.
+    ctx.save();
+    ctx.globalAlpha = trackTitle.alpha;
+    ctx.fillStyle = "#101210";
+    ctx.font = "800 16px 'Trebuchet MS', sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText(trackTitle.text, LCD_W / 2, 478, 330);
+    ctx.restore();
+  }
 
   ctx.restore();
 }
