@@ -142,15 +142,35 @@ export function drawLcd(
   drawHud(ctx, state, timeMs, lang, musicBadge);
   drawPhaseBanner(ctx, state, paused, lang);
   if (state.phase === "bonus") drawBonusScene(ctx, state, face, lang);
-  if (trackTitle && trackTitle.alpha > 0) {
+  if (trackTitle && trackTitle.alpha > 0 && height > 0 && width > 0) {
     // Bottom centre, below the snow line, between the game label and the music badge.
+    // Draw in screen pixels so the text is undistorted and readable on phones too.
     ctx.save();
-    ctx.globalAlpha = trackTitle.alpha;
-    ctx.fillStyle = "#101210";
-    ctx.font = "800 16px 'Trebuchet MS', sans-serif";
+    const sx = width / LCD_W;
+    const sy = height / LCD_H;
+    const fontSize = 16;
+    const boxH = fontSize + 10;
+    const centerY = Math.min(472 * sy, height - 5 - boxH / 2);
+    ctx.globalAlpha *= trackTitle.alpha;
+    ctx.translate(LCD_W / 2, 0);
+    ctx.scale(1 / sx, 1 / sy);
+    ctx.font = "600 " + fontSize + "px 'Trebuchet MS', sans-serif";
     ctx.textAlign = "center";
-    ctx.textBaseline = "alphabetic";
-    ctx.fillText(trackTitle.text, LCD_W / 2, 478, 330);
+    ctx.textBaseline = "middle";
+    const maxText = 400 * sx - 24;
+    const textW = Math.min(maxText, ctx.measureText(trackTitle.text).width);
+    const boxW = textW + 24;
+    roundRect(ctx, -boxW / 2, centerY - boxH / 2, boxW, boxH, 8);
+    ctx.fillStyle = "rgba(15, 22, 18, 0.72)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.shadowColor = "rgba(0, 0, 0, 0.65)";
+    ctx.shadowBlur = 2;
+    ctx.shadowOffsetY = 1;
+    ctx.fillStyle = "rgba(245, 248, 240, 0.96)";
+    ctx.fillText(trackTitle.text, 0, centerY + 0.5, maxText);
     ctx.restore();
   }
 

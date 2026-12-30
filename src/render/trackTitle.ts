@@ -1,6 +1,6 @@
 export const TRACK_TITLE_MS = 5000;
 export const TRACK_TITLE_FADE_MS = 500;
-export const TRACK_TITLE_ALPHA = 0.42;
+export const TRACK_TITLE_ALPHA = 1;
 
 export interface TrackTitleNotice {
   text: string;
