@@ -47,7 +47,7 @@ describe("cat bauble density", () => {
       expect(internal.maybeSpawn()).toBeNull();
     }
 
-    internal.updateCat(8000);
+    internal.updateCat(12000);
     expect(g.catSide).toBeNull();
     setRandom(0.375);
     expect(internal.randomBit()).toBe(false);
@@ -74,7 +74,7 @@ describe("cat bauble density", () => {
     for (const chute of CHUTES) g.chutes[chute][0] = false;
     expect(internal.maybeSpawn()).toBeNull();
 
-    internal.updateCat(8000);
+    internal.updateCat(12000);
     expect(g.catSide).toBeNull();
     expect(g.spawnedEggCounter).toBe(boosted);
     expect(internal.maybeSpawn()).toBeNull();

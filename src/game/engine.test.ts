@@ -1891,7 +1891,7 @@ describe("EggEngine new holiday events", () => {
     expect(g.snapshot().doubleScoreActive).toBe(true);
   });
 
-  it.each([0, 0.999])("shows the cat after a random first 25–120 seconds for 8 seconds (random %s)", (value) => {
+  it.each([0, 0.999])("shows the cat after a random first 25–120 seconds for 12 seconds (random %s)", (value) => {
     const sides: string[] = [];
     const g = frozen(() => value, { onCatPeek: (side) => { sides.push(side); } });
     const initialCooldown = (g as unknown as Timers).catCooldownMs;
@@ -1904,7 +1904,7 @@ describe("EggEngine new holiday events", () => {
     g.update(1);
     expect(g.catSide === "left" || g.catSide === "right").toBe(true);
     expect(sides).toHaveLength(1);
-    g.update(7999);
+    g.update(11999);
     expect(g.catSide).not.toBeNull();
     g.update(1);
     expect(g.catSide).toBeNull();
@@ -2141,7 +2141,7 @@ describe("EggEngine global event schedule", () => {
     { name: "santa", key: "santaCooldownMs", duration: 10000, min: 30000, range: 30000 },
     { name: "reindeer", key: "reindeerCooldownMs", duration: 10000, min: 45000, range: 25000 },
     { name: "snegurochka", key: "snegurochkaCooldownMs", duration: 10000, min: 90000, range: 50000 },
-    { name: "cat", key: "catCooldownMs", duration: 8000, min: 90000, range: 50000 },
+    { name: "cat", key: "catCooldownMs", duration: 12000, min: 90000, range: 50000 },
     { name: "blizzard", key: "blizzardCooldownMs", duration: 10000, min: 85000, range: 40000 },
   ] as const;
 
