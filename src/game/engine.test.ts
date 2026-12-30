@@ -702,10 +702,7 @@ describe("spawning and first-position guard", () => {
     expect(g.eggTicks).toBe(before + 1);
   };
 
-  // Force the deterministic spawn cycle to a state that always spawns if allowed.
-  const favorableSpawn = (g: EggEngine) => {
-    (g as unknown as { randomSeed: number }).randomSeed = 14;
-  };
+  // engine() uses rng () => 0.1, so randomBit() (rng < 0.375) always allows a spawn.
 
   for (const game of ["A", "B"] as const) {
     it("spawns on another chute while a bauble is still in the first position in Game " + game, () => {
@@ -727,7 +724,6 @@ describe("spawning and first-position guard", () => {
       g.chutes[second][2] = true;
       g.spawnedEggCounter = 2;
       g.currentHen = second;
-      favorableSpawn(g);
       tick(g);
       expect(g.eggTicks).toBe(n + 1);
       expect(g.chutes[first][0]).toBe(true);
@@ -748,7 +744,6 @@ describe("spawning and first-position guard", () => {
       const second = pool[(pool.indexOf(first) + 1) % pool.length]!;
       expect(g.spawnedEggCounter).toBe(1);
 
-      favorableSpawn(g);
       tick(g);
       expect(g.eggTicks).toBe(n + 1);
       expect(g.chutes[first][0]).toBe(true);
@@ -757,15 +752,14 @@ describe("spawning and first-position guard", () => {
 
       // Once the original chute moves its bauble out of slot 0, it can spawn again.
       g.currentHen = first;
-      favorableSpawn(g);
       tick(g);
       expect(g.chutes[first].slice(0, 3)).toEqual([true, true, false]);
       expect(g.spawnedEggCounter).toBe(3);
     });
 
-    it("only blocks spawning when the current chute's first position is occupied in Game " + game, () => {
+    it("never spawns onto a chute whose first position is occupied in Game " + game, () => {
       const g = engine();
-      const internal = g as unknown as { maybeSpawn: () => boolean };
+      const internal = g as unknown as { maybeSpawn: () => ChuteId | null };
       g.start(game);
       g.debugSetScore(550);
       const pool = g.liveChutes();
@@ -781,23 +775,31 @@ describe("spawning and first-position guard", () => {
 
           expect(g.spawnedEggCounter).toBeLessThan(g.maxEggs);
 
-          favorableSpawn(g);
-          expect(internal.maybeSpawn()).toBe(true);
-          expect(g.chutes[current][0]).toBe(true);
+          const spawned = internal.maybeSpawn();
+          expect(spawned).not.toBeNull();
+          expect(spawned).not.toBe(other);
+          expect(pool).toContain(spawned);
+          expect(g.chutes[spawned!][0]).toBe(true);
           expect(g.chutes[other][0]).toBe(true);
           expect(g.spawnedEggCounter).toBe(2);
 
-          // The current chute's occupied first position still blocks another spawn.
-          favorableSpawn(g);
-          expect(internal.maybeSpawn()).toBe(false);
-          expect(g.chutes[current][0]).toBe(true);
-          expect(g.chutes[other][0]).toBe(true);
-          expect(g.spawnedEggCounter).toBe(2);
+          // Every further spawn lands on a chute whose first position was free.
+          for (let i = 0; i < pool.length + 1; i += 1) {
+            const occupiedBefore = pool.filter((c) => g.chutes[c][0]);
+            const next = internal.maybeSpawn();
+            if (next !== null) {
+              expect(occupiedBefore).not.toContain(next);
+              expect(g.chutes[next][0]).toBe(true);
+            }
+          }
+          // Once every chute's first position is occupied, nothing can spawn.
+          for (const c of pool) g.chutes[c][0] = true;
+          g.spawnedEggCounter = 1;
+          expect(internal.maybeSpawn()).toBeNull();
 
           g.chutes[current][0] = false;
           g.spawnedEggCounter = g.maxEggs;
-          favorableSpawn(g);
-          expect(internal.maybeSpawn()).toBe(false);
+          expect(internal.maybeSpawn()).toBeNull();
           expect(g.chutes[current][0]).toBe(false);
           expect(g.spawnedEggCounter).toBe(g.maxEggs);
         }
@@ -821,16 +823,19 @@ describe("spawning and first-position guard", () => {
       g.chutes[first][4] = true;
       g.currentHen = first;
       g.basket = first;
-      // Prevent a replacement spawn on the catching tick so the screen becomes empty.
-      (g as unknown as { randomSeed: number }).randomSeed = 0;
+      // Prevent a replacement spawn on the catching tick so the screen becomes empty
+      // (counter is 1 there, so a randomBit() of false skips the spawn).
+      const internals = g as unknown as { rng: () => number };
+      internals.rng = () => 0.9;
       tick(g);
+      internals.rng = () => 0.1;
       expect(g.spawnedEggCounter).toBe(0);
 
       g.currentHen = second;
       tick(g);
       expect(g.eggTicks).toBe(n + 2);
       expect(g.spawnedEggCounter).toBe(1);
-      expect(g.chutes[second][0]).toBe(true);
+      expect(g.liveChutes().filter((c) => g.chutes[c][0])).toHaveLength(1);
 
       // A miss clears the screen.
       g.debugForceMiss(first);
@@ -884,18 +889,29 @@ describe("spawning and first-position guard", () => {
           });
           g.start(game);
 
-          const internals = g as unknown as { maybeSpawn: () => void };
+          const internals = g as unknown as { maybeSpawn: () => ChuteId | null };
           const originalSpawn = internals.maybeSpawn.bind(g);
           internals.maybeSpawn = () => {
             const existing = g.spawnedEggCounter;
-            occupiedBeforeSpawn = g.chutes[g.currentHen][0]!;
-            originalSpawn();
+            const slot0Before = g.liveChutes().map((c) => g.chutes[c][0]!);
+            const result = originalSpawn();
+            // A chute whose first position was occupied never receives a new bauble there.
+            g.liveChutes().forEach((c, i) => {
+              if (slot0Before[i]) expect(g.chutes[c][0]).toBe(true);
+            });
+            occupiedBeforeSpawn = slot0Before.every(Boolean);
             if (occupiedBeforeSpawn) expect(g.spawnedEggCounter).toBe(existing);
             if (g.spawnedEggCounter > existing) {
-              tickSpawns.push({ chute: g.currentHen, existing });
+              expect(result).not.toBeNull();
+              const idx = g.liveChutes().indexOf(result!);
+              expect(slot0Before[idx]).toBe(false);
+              tickSpawns.push({ chute: result!, existing });
               const firstPositions = g.liveChutes().filter((c) => g.chutes[c][0]).length;
               parallelSpawns += firstPositions > 1 ? 1 : 0;
+            } else {
+              expect(result).toBeNull();
             }
+            return result;
           };
 
           let previousSpawn: number | null = null;
@@ -976,7 +992,6 @@ describe("even chute tick sound", () => {
     const g = new EggEngine({ rng: seededRng(seed), events: { onChuteTick: (chute) => heard.push(chute) } });
     g.start(game);
     g.waitLoopMax = 0;
-    const internal = g as unknown as { randomSeed: number };
     const tick = () => {
       heard.length = 0;
       g.waitLoopMax = 0;
@@ -985,21 +1000,27 @@ describe("even chute tick sound", () => {
       expect(g.eggTicks).toBe(before + 1);
       return [...heard];
     };
-    return { g, internal, tick };
+    return { g, tick };
   }
 
   for (const game of ["A", "B"] as const) {
     it("fires one chute tick when a bauble spawns on an empty chute in Game " + game, () => {
-      const { g, internal, tick } = setup(game);
+      const { g, tick } = setup(game);
+      const internals = g as unknown as { rng: () => number };
       for (const chute of g.liveChutes()) {
         g.start(game);
         g.currentHen = chute;
-        expect(tick()).toEqual([chute]);
-        expect(g.chutes[chute][0]).toBe(true);
+        const heard = tick();
+        expect(heard).toHaveLength(1);
+        // The sound names the chute where the new bauble appeared (chosen at random).
+        expect(g.liveChutes()).toContain(heard[0]);
+        expect(g.chutes[heard[0]!][0]).toBe(true);
+        expect(g.liveChutes().filter((c) => g.chutes[c][0])).toEqual(heard);
       }
 
       // Spawn on another empty chute while an existing bauble remains elsewhere.
       g.start(game);
+      internals.rng = () => 0.1;
       const pool = g.liveChutes();
       const other = pool[3]!;
       const target = pool[0]!;
@@ -1008,18 +1029,21 @@ describe("even chute tick sound", () => {
       g.maxEggs = 3;
       g.eggTicks = 10;
       g.currentHen = target;
-      internal.randomSeed = 14;
-      expect(tick()).toEqual([target]);
-      expect(g.chutes[target][0]).toBe(true);
+      let heard = tick();
+      expect(heard).toHaveLength(1);
+      expect(g.chutes[heard[0]!][0]).toBe(true);
+      expect(heard[0]).not.toBe(other);
       expect(g.chutes[other][2]).toBe(true);
+      expect(g.spawnedEggCounter).toBe(2);
 
-      // Moving an occupied chute and spawning on that same chute still fires only once.
-      g.currentHen = target;
+      // Moving an occupied chute and spawning (here or elsewhere) still fires only once.
+      const occupied = pool.find((c) => g.chutes[c].some(Boolean) && c !== other) ?? target;
+      g.currentHen = occupied;
       g.eggTicks = 20;
-      internal.randomSeed = 14;
-      expect(tick()).toEqual([target]);
+      heard = tick();
+      expect(heard).toEqual([occupied]);
       expect(g.spawnedEggCounter).toBe(3);
-      expect(g.chutes[target].slice(0, 3)).toEqual([true, true, false]);
+      expect(g.chutes[occupied][1]).toBe(true);
     });
   }
 
@@ -1028,14 +1052,13 @@ describe("even chute tick sound", () => {
     for (const occupied of pool) {
       for (const start of pool) {
         for (const allowSpawn of [false, true]) {
-          const { g, internal, tick } = setup("B");
+          const { g, tick } = setup("B");
           g.chutes[occupied][0] = true;
           g.spawnedEggCounter = 1;
           g.maxEggs = allowSpawn ? 3 : 1;
           for (let position = 1; position <= 5; position += 1) {
             if (position === 1) g.currentHen = start;
             const before = JSON.stringify(g.chutes);
-            internal.randomSeed = allowSpawn ? 14 : 0;
             if (!allowSpawn && position === 5) g.setBasket(occupied);
             const scoreBefore = g.score;
             const heard = tick();
@@ -1085,6 +1108,109 @@ describe("even chute tick sound", () => {
       expect(moveTicks).toBeGreaterThan(0);
     });
   }
+});
+
+describe("random spawn chute", () => {
+  function playAndCollectSpawns(game: "A" | "B", seed: number, steps: number) {
+    const spawns: ChuteId[] = [];
+    const heard: ChuteId[] = [];
+    const g = new EggEngine({ rng: seededRng(seed), events: { onChuteTick: (c) => heard.push(c) } });
+    g.start(game);
+    g.debugSetScore(550);
+    const internals = g as unknown as { maybeSpawn: () => ChuteId | null };
+    const original = internals.maybeSpawn.bind(g);
+    internals.maybeSpawn = () => {
+      const result = original();
+      if (result) spawns.push(result);
+      return result;
+    };
+    const ticksPerStep: number[] = [];
+    for (let step = 0; step < steps; step += 1) {
+      if (g.phase === "bonus") g.update(BONUS_SCENE_MS + 100);
+      expect(g.phase).toBe("playing");
+      heard.length = 0;
+      g.update((g.waitLoopMax + 1) * 18);
+      ticksPerStep.push(heard.length);
+      expect(g.dropsOnLastTick).toBeLessThanOrEqual(1);
+      expect(g.liveChutes().length).toBe(game === "A" ? 4 : 6);
+      if (g.eggInDanger) g.setBasket(g.eggInDanger);
+    }
+    return { spawns, ticksPerStep, pool: [...g.liveChutes()] };
+  }
+
+  for (const game of ["A", "B"] as const) {
+    it("spreads spawns across all active chutes in a varied, non-cyclic order in Game " + game, () => {
+      const { spawns, pool } = playAndCollectSpawns(game, 20261230, 3000);
+      expect(spawns.length).toBeGreaterThan(200);
+      // Every active chute gets spawns, roughly evenly.
+      for (const chute of pool) {
+        const share = spawns.filter((c) => c === chute).length / spawns.length;
+        expect(share, chute).toBeGreaterThan(0.5 / pool.length);
+        expect(share, chute).toBeLessThan(2 / pool.length);
+      }
+      // Not the strict clockwise order of the pool: count transitions to the pool successor.
+      let successor = 0;
+      let transitions = 0;
+      const distinctSteps = new Set<number>();
+      for (let i = 1; i < spawns.length; i += 1) {
+        const a = pool.indexOf(spawns[i - 1]!);
+        const b = pool.indexOf(spawns[i]!);
+        const step = (b - a + pool.length) % pool.length;
+        distinctSteps.add(step);
+        transitions += 1;
+        if (step === 1) successor += 1;
+      }
+      expect(successor / transitions).toBeLessThan(0.6);
+      expect(distinctSteps.has(0)).toBe(false);
+      expect(distinctSteps.size).toBe(pool.length - 1);
+    });
+
+    it("never picks the same chute for two consecutive spawns when another chute is free in Game " + game, () => {
+      for (const seed of [1, 7, 99]) {
+        const { spawns } = playAndCollectSpawns(game, seed * 104729, 3000);
+        let repeats = 0;
+        for (let i = 1; i < spawns.length; i += 1) if (spawns[i] === spawns[i - 1]) repeats += 1;
+        expect(spawns.length).toBeGreaterThan(200);
+        expect(repeats, "Game " + game + " seed " + seed).toBe(0);
+      }
+    });
+
+    it("keeps the steady metronome: exactly one chute tick per playing tick in Game " + game, () => {
+      const { ticksPerStep } = playAndCollectSpawns(game, 4242, 1500);
+      expect(ticksPerStep.every((n) => n === 1)).toBe(true);
+    });
+  }
+
+  it("repeats a chute only when it is the single free chute", () => {
+    const g = engine();
+    const internal = g as unknown as { maybeSpawn: () => ChuteId | null; lastSpawnedChute: ChuteId | null };
+    g.start("A");
+    g.debugSetScore(550);
+    const pool = g.liveChutes();
+    for (const c of pool) g.chutes[c][0] = true;
+    const only = pool[2]!;
+    g.chutes[only][0] = false;
+    g.spawnedEggCounter = 1;
+    internal.lastSpawnedChute = only;
+    expect(internal.maybeSpawn()).toBe(only);
+  });
+
+  it("resets the last spawned chute on start and after a miss clears the screen", () => {
+    const g = engine();
+    const internal = g as unknown as { lastSpawnedChute: ChuteId | null };
+    g.start("B");
+    g.waitLoopMax = 0;
+    g.update(18);
+    expect(internal.lastSpawnedChute).not.toBeNull();
+    g.debugForceMiss("leftUp");
+    expect(internal.lastSpawnedChute).toBeNull();
+    g.update(1400);
+    g.waitLoopMax = 0;
+    g.update(18);
+    expect(internal.lastSpawnedChute).not.toBeNull();
+    g.start("A");
+    expect(internal.lastSpawnedChute).toBeNull();
+  });
 });
 
 describe("bonus milestone events", () => {

@@ -73,7 +73,7 @@ export class EggEngine {
   private rng: () => number;
   private now: () => number;
   private events: EngineEvents;
-  private randomSeed = 0;
+  private lastSpawnedChute: ChuteId | null = null;
   private santaWasVisible = false;
   private stepAccum = 0;
   private pauseLeft = 0;
@@ -147,6 +147,7 @@ export class EggEngine {
     this.missCounter = 0;
     this.halfMiss = false;
     this.clearEggs();
+    this.lastSpawnedChute = null;
     this.crushedSide = null;
     this.computeMaxEggs();
     this.currentHen = this.randomHen();
@@ -326,11 +327,14 @@ export class EggEngine {
     this.idleHenCounter = 0;
     for (let guard = 0; guard < pool.length; guard += 1) {
       const ticked = this.shiftCurrentHen();
-      const spawned = this.maybeSpawn();
-      if (!ticked && spawned) this.events.onChuteTick?.(this.currentHen);
-      const eggs = this.chutes[this.currentHen];
-      const anyEgg = eggs.some(Boolean) || this.eggInDanger === this.currentHen;
-      if (anyEgg) {
+      const spawnedChute = this.maybeSpawn();
+      if (!ticked && spawnedChute) this.events.onChuteTick?.(spawnedChute);
+      const anyActivity =
+        ticked ||
+        spawnedChute !== null ||
+        this.chutes[this.currentHen].some(Boolean) ||
+        this.eggInDanger === this.currentHen;
+      if (anyActivity) {
         this.idleHenCounter = 0;
         this.tryCatch();
       } else {
@@ -359,18 +363,19 @@ export class EggEngine {
     return ticked;
   }
 
-  private maybeSpawn(): boolean {
+  private maybeSpawn(): ChuteId | null {
+    if (this.spawnedEggCounter >= this.maxEggs) return null;
+    if (this.spawnedEggCounter > 0 && !this.randomBit()) return null;
     const pool = this.liveChutes();
-    if (!pool.includes(this.currentHen)) return false;
-    const eggs = this.chutes[this.currentHen];
-    if (eggs[0]) return false;
-    if (this.spawnedEggCounter >= this.maxEggs) return false;
-    if (this.randomBit() || this.spawnedEggCounter === 0) {
-      eggs[0] = true;
-      this.spawnedEggCounter += 1;
-      return true;
-    }
-    return false;
+    const eligible = pool.filter((c) => !this.chutes[c][0]);
+    if (eligible.length === 0) return null;
+    const withoutRepeat = eligible.filter((c) => c !== this.lastSpawnedChute);
+    const candidates = withoutRepeat.length > 0 ? withoutRepeat : eligible;
+    const target = candidates[Math.floor(this.rng() * candidates.length) % candidates.length]!;
+    this.chutes[target][0] = true;
+    this.spawnedEggCounter += 1;
+    this.lastSpawnedChute = target;
+    return target;
   }
 
   private tryCatch(): void {
@@ -483,12 +488,11 @@ export class EggEngine {
     this.chutes = emptyChutes();
     this.eggInDanger = null;
     this.spawnedEggCounter = 0;
+    this.lastSpawnedChute = null;
   }
 
   private randomBit(): boolean {
-    this.randomSeed = (this.randomSeed + 6) % 16;
-    this.rng();
-    return this.randomSeed < 6;
+    return this.rng() < 0.375;
   }
 
   private randomHen(): ChuteId {
