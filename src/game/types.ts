@@ -28,6 +28,8 @@ export interface GameSnapshot {
   goldenBauble: SpecialBauble | null;
   crackerBauble: SpecialBauble | null;
   crackerPopSide: Side | null;
+  /** Remaining milliseconds of the character's startled jump after a missed cracker. */
+  jumpLeftMs: number;
   waitLoopMax: number;
   frostBauble: FrostBauble | null;
   frostSlowLeftMs: number;

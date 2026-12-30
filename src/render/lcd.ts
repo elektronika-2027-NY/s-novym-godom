@@ -3,6 +3,7 @@ import { missHalves, type ChuteId, type GameSnapshot } from "../game/types";
 import { drawCroppedFace } from "../personalization/crop";
 import type { ResolvedProfile } from "../personalization/profile";
 import { drawBonusScene } from "./bonusScene";
+import { CRACKER_JUMP_MS } from "../game/engine";
 
 export const LCD_W = 788;
 export const LCD_H = 495;
@@ -1070,7 +1071,11 @@ function drawCharacter(
 ): void {
   const pose = characterPose(state.basket);
   ctx.save();
-  ctx.translate(pose.x, pose.y);
+  const jumping = state.jumpLeftMs > 0 && state.phase !== "idle" && state.phase !== "gameover";
+  const jumpProgress = Math.min(1, Math.max(0, 1 - state.jumpLeftMs / CRACKER_JUMP_MS));
+  const jumpOffset = jumping ? 18 * Math.sin(Math.PI * jumpProgress) : 0;
+  // Translate the whole character, including the head, hat, arms and stocking.
+  ctx.translate(pose.x, pose.y - jumpOffset);
   ctx.scale(pose.flip ? -CHAR_SCALE : CHAR_SCALE, CHAR_SCALE);
   paintCharacter(ctx, pose, face, timeMs, state.phase === "miss", pose.flip);
   ctx.restore();

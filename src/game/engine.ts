@@ -1,6 +1,8 @@
 import {
   CHUTES,
   activeChutes,
+  chuteAt,
+  chuteRow,
   chuteSide,
   emptyChutes,
   isGameOver,
@@ -59,6 +61,7 @@ const BLIZZARD_VISIBLE_MS = 10000;
 const BLIZZARD_MIN_COOLDOWN_MS = 110000;
 const BLIZZARD_RANDOM_WINDOW_MS = 50000;
 const CRACKER_POP_MS = 650;
+export const CRACKER_JUMP_MS = 300;
 const MISS_PAUSE_MS = 1400;
 const GAMEOVER_PAUSE_MS = 5600;
 export const BONUS_SCENE_MS = 4500;
@@ -94,6 +97,7 @@ export class EggEngine {
   nextCrackerScore = 20;
   crackerPopSide: Side | null = null;
   private crackerPopLeft = 0;
+  jumpLeftMs = 0;
   waitLoopMax = 35;
   missRecoveryLeft = 0;
   frostBauble: FrostBauble | null = null;
@@ -159,6 +163,7 @@ export class EggEngine {
       goldenBauble: this.goldenBauble ? { ...this.goldenBauble } : null,
       crackerBauble: this.crackerBauble ? { ...this.crackerBauble } : null,
       crackerPopSide: this.crackerPopSide,
+      jumpLeftMs: this.jumpLeftMs,
       waitLoopMax: this.waitLoopMax,
       frostBauble: this.frostBauble ? { ...this.frostBauble } : null,
       frostSlowLeftMs: this.frostSlowLeftMs,
@@ -244,6 +249,7 @@ export class EggEngine {
     this.nextCrackerScore = 20 + Math.floor(this.rng() * 21);
     this.crackerPopSide = null;
     this.crackerPopLeft = 0;
+    this.jumpLeftMs = 0;
   }
 
   private randomCooldown(minMs: number, windowMs: number): number {
@@ -356,6 +362,13 @@ export class EggEngine {
     this.crackerBauble = null;
     this.crackerPopSide = side;
     this.crackerPopLeft = CRACKER_POP_MS;
+    // The missed cracker startles the player: move one active branch up on the same side.
+    const playerRow = chuteRow(this.basket);
+    const topRow = this.game === "B" ? 0 : 1;
+    if (playerRow > topRow) {
+      this.basket = chuteAt(chuteSide(this.basket), playerRow - 1);
+    }
+    this.jumpLeftMs = CRACKER_JUMP_MS;
     this.awardPoints(3);
     this.events.onCrackerDodge?.();
   }
@@ -492,6 +505,10 @@ export class EggEngine {
       this.updateBlizzard(dtMs);
     }
 
+    if (this.jumpLeftMs > 0) {
+      this.jumpLeftMs = Math.max(0, this.jumpLeftMs - dtMs);
+    }
+
     if (this.crackerPopLeft > 0) {
       this.crackerPopLeft = Math.max(0, this.crackerPopLeft - dtMs);
       if (this.crackerPopLeft === 0) this.crackerPopSide = null;
@@ -514,11 +531,13 @@ export class EggEngine {
       if (this.pauseLeft <= 0) {
         if (this.phase === "gameover") {
           this.phase = "idle";
+          this.jumpLeftMs = 0;
           this.game = null;
           this.clearEggs();
           this.crushedSide = null;
         } else if (isGameOver(this.missCounter, this.halfMiss)) {
           this.phase = "gameover";
+          this.jumpLeftMs = 0;
           this.resetTempoRelief();
           this.clearGlobalEvents();
           this.globalEventGapLeftMs = 0;
