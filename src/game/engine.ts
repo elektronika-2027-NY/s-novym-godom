@@ -472,8 +472,8 @@ export class EggEngine {
     if (this.score >= 400) this.maxEggs = 6 + bonus;
     else if (this.score >= 220) this.maxEggs = 5 + bonus;
     else if (this.score >= 100) this.maxEggs = 4 + bonus;
-    else if (this.score >= 70) this.maxEggs = 4;
-    else if (this.score >= 30) this.maxEggs = 3;
+    else if (this.score >= 40) this.maxEggs = 4;
+    else if (this.score >= 10) this.maxEggs = 3;
     else this.maxEggs = 2;
   }
 

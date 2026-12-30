@@ -175,15 +175,15 @@ describe("EggEngine scoring and tempo", () => {
       expect(game.maxEggs).toBe(2);
       const bonus = mode === "B" ? 1 : 0;
       const curve: [number, number][] = [
-        [0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [15, 2], [29, 2],
-        [30, 3], [69, 3], [70, 4], [99, 4], [100, 4], [219, 4], [220, 5], [399, 5],
+        [0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [9, 2], [10, 3], [15, 3],
+        [30, 3], [39, 3], [40, 4], [70, 4], [99, 4], [100, 4], [219, 4], [220, 5], [399, 5],
         [400, 6], [500, 6], [999, 6], [1000, 6], [9999, 6],
       ];
       for (const [score, expected] of curve) {
         game.debugSetScore(score);
         expect(game.maxEggs, "score " + score).toBe(score < 100 ? expected : expected + bonus);
       }
-      const thresholds = [30, 70, 100, 220, 400];
+      const thresholds = [10, 40, 100, 220, 400];
       game.debugSetScore(0);
       let previous = game.maxEggs;
       for (let score = 1; score <= 9999; score += 1) {
