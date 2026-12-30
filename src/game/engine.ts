@@ -45,8 +45,8 @@ export const GLOBAL_EVENT_GAP_MIN_MS = 3000;
 export const GLOBAL_EVENT_GAP_WINDOW_MS = 4000;
 const SANTA_VISIBLE_MS = 10000;
 const REINDEER_VISIBLE_MS = 10000;
-const REINDEER_MIN_COOLDOWN_MS = 60000;
-const REINDEER_RANDOM_WINDOW_MS = 30000;
+const REINDEER_MIN_COOLDOWN_MS = 45000;
+const REINDEER_RANDOM_WINDOW_MS = 25000;
 const SANTA_MIN_HIDDEN_MS = 30000;
 const SANTA_RANDOM_WINDOW_MS = 30000;
 const SNEGUROCHKA_VISIBLE_MS = 10000;
@@ -56,8 +56,8 @@ const CAT_VISIBLE_MS = 8000;
 const CAT_MIN_COOLDOWN_MS = 90000;
 const CAT_RANDOM_WINDOW_MS = 50000;
 const BLIZZARD_VISIBLE_MS = 10000;
-const BLIZZARD_MIN_COOLDOWN_MS = 110000;
-const BLIZZARD_RANDOM_WINDOW_MS = 50000;
+const BLIZZARD_MIN_COOLDOWN_MS = 85000;
+const BLIZZARD_RANDOM_WINDOW_MS = 40000;
 const CRACKER_POP_MS = 650;
 export const CRACKER_JUMP_MS = 180;
 const MISS_PAUSE_MS = 1400;
@@ -229,7 +229,7 @@ export class EggEngine {
     this.nextFrostScore = 40 + Math.floor(this.rng() * 31);
     this.reindeerVisible = false;
     this.reindeerTimer = 0;
-    this.reindeerCooldownMs = 20000 + Math.floor(this.rng() * 80000);
+    this.reindeerCooldownMs = 15000 + Math.floor(this.rng() * 62000);
     this.santaCooldownMs = 15000 + Math.floor(this.rng() * 55000);
     this.snegurochkaVisible = false;
     this.snegurochkaTimer = 0;
@@ -239,7 +239,7 @@ export class EggEngine {
     this.catCooldownMs = 25000 + Math.floor(this.rng() * 95000);
     this.blizzardActive = false;
     this.blizzardTimer = 0;
-    this.blizzardCooldownMs = 30000 + Math.floor(this.rng() * 110000);
+    this.blizzardCooldownMs = 23000 + Math.floor(this.rng() * 85000);
     this.globalEventGapLeftMs = 0;
     this.goldenBauble = null;
     this.nextGoldenScore = 50 + Math.floor(this.rng() * 31);
@@ -719,7 +719,7 @@ export class EggEngine {
   }
 
   private maybeSpawn(): ChuteId | null {
-    const limit = this.blizzardActive ? Math.min(8, this.maxEggs + 1) : this.maxEggs;
+    const limit = this.catSide !== null ? Math.round(this.maxEggs * 1.5) : this.blizzardActive ? Math.min(8, this.maxEggs + 1) : this.maxEggs;
     if (this.spawnedEggCounter >= limit) return null;
     if (this.spawnedEggCounter > 0 && !this.randomBit()) return null;
     const pool = this.liveChutes();
@@ -887,7 +887,7 @@ export class EggEngine {
   }
 
   private randomBit(): boolean {
-    return this.rng() < (this.blizzardActive ? 0.55 : 0.375);
+    return this.rng() < (this.catSide !== null ? 0.375 * 1.5 : this.blizzardActive ? 0.55 : 0.375);
   }
 
   private randomHen(): ChuteId {

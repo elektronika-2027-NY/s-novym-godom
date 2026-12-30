@@ -1593,12 +1593,12 @@ describe("EggEngine reindeer event", () => {
   };
 
   for (const value of [0, 0.5, 0.999]) {
-    it("appears after a random first 20–100 seconds and stays 10 seconds (random " + value + ")", () => {
+    it("appears after a random first 15–77 seconds and stays 10 seconds (random " + value + ")", () => {
       let peeks = 0;
       const g = frozenGame(() => value, () => { peeks += 1; });
       const internal = g as unknown as Internal;
-      const cooldown = 20000 + Math.floor(value * 80000);
-      const repeat = 60000 + Math.floor(value * 30000);
+      const cooldown = 15000 + Math.floor(value * 62000);
+      const repeat = 45000 + Math.floor(value * 25000);
 
       expect(internal.reindeerCooldownMs).toBe(cooldown);
       expect(g.reindeerVisible).toBe(false);
@@ -1621,12 +1621,13 @@ describe("EggEngine reindeer event", () => {
       g.update(1);
       expect(g.reindeerVisible).toBe(false);
       expect(g.snapshot().reindeerVisible).toBe(false);
-      expect(internal.reindeerCooldownMs).toBeGreaterThanOrEqual(60000);
-      expect(internal.reindeerCooldownMs).toBeLessThanOrEqual(90000);
+      expect(internal.reindeerCooldownMs).toBe(repeat);
+      expect(internal.reindeerCooldownMs).toBeGreaterThanOrEqual(45000);
+      expect(internal.reindeerCooldownMs).toBeLessThan(70000);
 
-      g.update(59999);
+      g.update(44999);
       expect(g.reindeerVisible).toBe(false);
-      g.update(repeat - 59999);
+      g.update(repeat - 44999);
       expect(g.reindeerVisible).toBe(true);
       expect(peeks).toBe(2);
     });
@@ -1684,7 +1685,7 @@ describe("EggEngine reindeer event", () => {
     const internal = g as unknown as Internal;
     internal.santaCooldownMs = 1_000_000;
 
-    g.update(20000);
+    g.update(15000);
     expect(g.reindeerVisible).toBe(true);
     internal.santaTimer = 0;
     internal.santaCooldownMs = 5000;
@@ -1735,7 +1736,7 @@ describe("EggEngine reindeer event", () => {
       expect(g.santaVisible && g.reindeerVisible).toBe(false);
       if (g.santaVisible) santaSeen = true;
       if (!wasVisible && g.reindeerVisible) {
-        expect(clock - hiddenAt).toBeGreaterThanOrEqual(60000);
+        expect(clock - hiddenAt).toBeGreaterThanOrEqual(hiddenAt === 0 ? 15000 : 45000);
       }
       if (wasVisible && !g.reindeerVisible) hiddenAt = clock;
       wasVisible = g.reindeerVisible;
@@ -1793,17 +1794,17 @@ describe("EggEngine reindeer event", () => {
     const g = frozenGame(() => 0);
     const internal = g as unknown as Internal;
     internal.santaCooldownMs = 1_000_000;
-    g.update(20000);
+    g.update(15000);
     expect(g.reindeerVisible).toBe(true);
 
     g.start("B");
     expect(g.reindeerVisible).toBe(false);
     expect(internal.reindeerTimer).toBe(0);
-    expect(internal.reindeerCooldownMs).toBe(20000);
+    expect(internal.reindeerCooldownMs).toBe(15000);
 
     g.waitLoopMax = 1_000_000;
     internal.santaCooldownMs = 1_000_000;
-    g.update(20000);
+    g.update(15000);
     expect(g.reindeerVisible).toBe(true);
     g.missCounter = 3;
     g.halfMiss = false;
@@ -1914,12 +1915,12 @@ describe("EggEngine new holiday events", () => {
     }
   });
 
-  it.each([0, 0.999])("starts the blizzard after a random first 30–140 seconds for 10 seconds (random %s)", (value) => {
+  it.each([0, 0.999])("starts the blizzard after a random first 23–108 seconds for 10 seconds (random %s)", (value) => {
     let starts = 0;
     const g = frozen(() => value, { onBlizzardStart: () => { starts += 1; } });
     const initialCooldown = (g as unknown as Timers).blizzardCooldownMs;
     const internal = isolate(g);
-    const cooldown = 30000 + Math.floor(value * 110000);
+    const cooldown = 23000 + Math.floor(value * 85000);
     expect(initialCooldown).toBe(cooldown);
     internal.blizzardCooldownMs = cooldown;
     g.update(cooldown - 1);
@@ -1931,7 +1932,7 @@ describe("EggEngine new holiday events", () => {
     expect(g.blizzardActive).toBe(true);
     g.update(1);
     expect(g.blizzardActive).toBe(false);
-    expect(internal.blizzardCooldownMs).toBe(110000 + Math.floor(value * 50000));
+    expect(internal.blizzardCooldownMs).toBe(85000 + Math.floor(value * 40000));
   });
 
   it("makes the blizzard denser, raises the bauble cap by one, and doubles catches", () => {
@@ -2120,10 +2121,10 @@ describe("EggEngine new holiday events", () => {
 describe("EggEngine global event schedule", () => {
   const defs = [
     { name: "santa", key: "santaCooldownMs", duration: 10000, min: 30000, range: 30000 },
-    { name: "reindeer", key: "reindeerCooldownMs", duration: 10000, min: 60000, range: 30000 },
+    { name: "reindeer", key: "reindeerCooldownMs", duration: 10000, min: 45000, range: 25000 },
     { name: "snegurochka", key: "snegurochkaCooldownMs", duration: 10000, min: 90000, range: 50000 },
     { name: "cat", key: "catCooldownMs", duration: 8000, min: 90000, range: 50000 },
-    { name: "blizzard", key: "blizzardCooldownMs", duration: 10000, min: 110000, range: 50000 },
+    { name: "blizzard", key: "blizzardCooldownMs", duration: 10000, min: 85000, range: 40000 },
   ] as const;
 
   function active(g: EggEngine): string | null {
