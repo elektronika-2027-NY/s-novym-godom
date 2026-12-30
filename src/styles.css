@@ -891,6 +891,16 @@ body.portrait-locked .fs-fab {
   gap: 4px;
 }
 
+@media (orientation: landscape) and (max-height: 540px),
+       (orientation: landscape) and (max-width: 980px),
+       (orientation: landscape) and (pointer: coarse) {
+  .top-bar > .svc-group {
+    align-self: center;
+    align-items: center;
+    transform: translateY(3px);
+  }
+}
+
 .top-bar .gift-fab,
 .top-bar .fs-fab {
   position: absolute;
