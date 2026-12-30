@@ -438,12 +438,12 @@ export class EggEngine {
 
     const prevHundreds = Math.floor(previous / 100);
     const nextHundreds = Math.floor(this.score / 100);
-    const prevTens = Math.floor(previous / 10);
-    const nextTens = Math.floor(this.score / 10);
+    const prevTwenties = Math.floor(previous / 20);
+    const nextTwenties = Math.floor(this.score / 20);
 
     if (prevHundreds !== nextHundreds) {
       if (nextHundreds % 10 !== 9) {
-        this.waitLoopMax = Math.min(26, this.waitLoopMax + 3);
+        this.waitLoopMax = Math.min(26, this.waitLoopMax + 2);
       }
       this.events.onHundred?.(this.score);
       if (this.score > 0 && this.score % 100 === 0) {
@@ -451,8 +451,8 @@ export class EggEngine {
         this.bonusElapsed = 0;
         this.phase = "bonus";
       }
-    } else if (prevTens !== nextTens) {
-      this.waitLoopMax = Math.max(6, this.waitLoopMax - 1);
+    } else if (prevTwenties !== nextTwenties) {
+      this.waitLoopMax = Math.max(12, this.waitLoopMax - 1);
     }
 
     this.computeMaxEggs();
@@ -473,10 +473,9 @@ export class EggEngine {
 
   private computeMaxEggs(): void {
     const bonus = this.game === "B" ? 1 : 0;
-    if (this.score >= 450) this.maxEggs = 12 + bonus;
-    else if (this.score >= 320) this.maxEggs = 9 + bonus;
-    else if (this.score >= 220) this.maxEggs = 7 + bonus;
-    else if (this.score >= 140) this.maxEggs = 6 + bonus;
+    if (this.score >= 400) this.maxEggs = 8 + bonus;
+    else if (this.score >= 260) this.maxEggs = 7 + bonus;
+    else if (this.score >= 160) this.maxEggs = 6 + bonus;
     else if (this.score >= 80) this.maxEggs = 5 + bonus;
     else if (this.score >= 40) this.maxEggs = 4 + bonus;
     else if (this.score >= 15) this.maxEggs = 3 + bonus;
