@@ -120,6 +120,10 @@ body {
 .screen-caption {
   bottom: 0;
   transform: translate(-50%, 52%);
+}
+
+.screen-caption,
+.luxury-edition {
   color: #1c1a18;
   font-family: "Arial Narrow", "Nimbus Sans Narrow", "DejaVu Sans Condensed", "Trebuchet MS", sans-serif;
   font-size: clamp(9px, 1.15vw, 12px);
@@ -685,7 +689,8 @@ body.portrait-locked .fs-fab {
     font-size: clamp(15.5px, 4.35vw, 20.5px);
   }
 
-  .screen-caption {
+  .screen-caption,
+  .luxury-edition {
     font-size: clamp(8px, 2.2vw, 10px);
   }
 
@@ -782,7 +787,8 @@ body.portrait-locked .fs-fab {
     font-size: clamp(15.5px, 3.85vh, 23px);
   }
 
-  .screen-caption {
+  .screen-caption,
+  .luxury-edition {
     font-size: clamp(8px, 2vh, 11px);
   }
 
@@ -1230,5 +1236,41 @@ body.portrait-locked .fs-fab {
     padding-top: 0;
     padding-bottom: 0;
     line-height: 1.2;
+  }
+}
+
+.luxury-edition {
+  position: absolute;
+  left: 50%;
+  top: 15.5px;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  padding: 0;
+  width: max-content;
+  max-width: 100%;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+@media (orientation: landscape) and (max-height: 540px),
+       (orientation: landscape) and (max-width: 980px) {
+  .luxury-edition {
+    top: 50%;
+  }
+}
+
+@media (orientation: portrait) {
+  .luxury-edition {
+    top: 41.5px;
+  }
+}
+
+/* Rounded handheld corners on mobile, as on desktop */
+@media (orientation: landscape) and (max-height: 540px),
+       (orientation: landscape) and (max-width: 980px),
+       (orientation: portrait) {
+  .device {
+    border-radius: 20px;
   }
 }
