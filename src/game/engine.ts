@@ -885,7 +885,7 @@ export class EggEngine {
   }
 
   private randomBit(): boolean {
-    return this.rng() < (this.catSide !== null ? 0.75 : this.blizzardActive ? 0.55 : 0.375);
+    return this.rng() < (this.catSide !== null ? 0.55 : this.blizzardActive ? 0.55 : 0.375);
   }
 
   private randomHen(): ChuteId {

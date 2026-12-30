@@ -24,7 +24,7 @@ const caps: [number, number][] = [[2, 4], [3, 5], [4, 6], [5, 7], [6, 8], [7, 9]
 const sides: Side[] = ["left", "right"];
 
 describe("cat bauble density", () => {
-  it.each(sides)("raises spawn probability to 0.75 while the cat is on the %s", (side) => {
+  it.each(sides)("raises spawn probability to 0.55 while the cat is on the %s", (side) => {
     const { g, internal, setRandom } = setup();
     setRandom(0.3749);
     expect(internal.randomBit()).toBe(true);
@@ -32,14 +32,14 @@ describe("cat bauble density", () => {
     expect(internal.randomBit()).toBe(false);
 
     g.debugSetCat(side);
-    for (const value of [0.375, 0.4875, 0.5, 0.7499]) {
+    for (const value of [0.375, 0.4875, 0.5, 0.5499]) {
       setRandom(value);
       expect(internal.randomBit()).toBe(true);
       g.chutes = emptyChutes();
       g.spawnedEggCounter = 1;
       expect(internal.maybeSpawn()).not.toBeNull();
     }
-    for (const value of [0.75, 0.7501, 0.99]) {
+    for (const value of [0.55, 0.5501, 0.65, 0.75, 0.99]) {
       setRandom(value);
       expect(internal.randomBit()).toBe(false);
       g.chutes = emptyChutes();
