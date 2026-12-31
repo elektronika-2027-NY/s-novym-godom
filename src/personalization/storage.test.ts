@@ -57,11 +57,13 @@ describe("music style persistence", () => {
 });
 
 describe("shuffle toggle persistence", () => {
-  it("defaults to off and remembers on", () => {
+  it("defaults to on and remembers the user's choice to switch it off", () => {
+    expect(loadMusicShuffle()).toBe(true);
+    expect(loadMusicTrack()).toBe(0);
+    saveMusicShuffle(false);
+    expect(store.get("ny_egg_music_shuffle")).toBe("0");
     expect(loadMusicShuffle()).toBe(false);
     saveMusicShuffle(true);
     expect(loadMusicShuffle()).toBe(true);
-    saveMusicShuffle(false);
-    expect(loadMusicShuffle()).toBe(false);
   });
 });

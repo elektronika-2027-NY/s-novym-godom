@@ -40,7 +40,7 @@ app.innerHTML = `
         <div class="small-key" data-key="pause"><button class="small-btn" data-key="pause" aria-label="Пауза" title="Пауза"></button><span id="pause-label">ПАУЗА</span></div>
       </div>
       <div class="svc-group svc-right" aria-label="Громкость, звук и мелодия">
-        <div class="small-key" data-key="shuffle"><button class="small-btn" data-key="shuffle" aria-label="Случайные мелодии: выкл" title="Случайные мелодии: выкл" aria-pressed="false"></button><span id="shuffle-label">СЛУЧ.</span></div>
+        <div class="small-key" data-key="shuffle"><button class="small-btn" data-key="shuffle" aria-label="Случайные мелодии: вкл (меняются после разбитого шарика)" title="Случайные мелодии: вкл (меняются после разбитого шарика)" aria-pressed="true"></button><span id="shuffle-label">СЛУЧ:ВКЛ</span></div>
         <div class="small-key" data-key="style"><button class="small-btn" data-key="style" aria-label="Стиль: 8-бит" title="Стиль: 8-бит"></button><span id="style-label">8-БИТ</span></div>
         <div class="small-key" data-key="volume"><button class="small-btn" data-key="volume" aria-label="Громкость музыки: 100%" title="Громкость музыки: 100%"></button><span id="volume-label">ГРОМ: 100%</span></div>
         <div class="small-key" data-key="sound"><button class="small-btn" data-key="sound" aria-label="Звук: музыка и эффекты" title="Звук: музыка и эффекты"></button><span id="sound-label">ЗВУК: ВСЁ</span></div>

@@ -104,12 +104,12 @@ export function saveMusicTrack(index: number): void {
 
 const MUSIC_SHUFFLE_KEY = "ny_egg_music_shuffle";
 
-/** Saved «Случайный» toggle; default off. */
+/** Saved «Случайный» toggle; on by default unless the user switched it off. */
 export function loadMusicShuffle(): boolean {
   try {
-    return localStorage.getItem(MUSIC_SHUFFLE_KEY) === "1";
+    return localStorage.getItem(MUSIC_SHUFFLE_KEY) !== "0";
   } catch {
-    return false;
+    return true;
   }
 }
 
