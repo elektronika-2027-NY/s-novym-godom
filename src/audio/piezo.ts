@@ -721,7 +721,9 @@ export class PiezoAudio {
     if (pending) return pending;
     const ctx = this.ensure();
     const job = (async () => {
-      const response = await fetch(trackSrc(index, style));
+      const src = trackSrc(index, style);
+      // Bypass the browser HTTP cache for the re-rendered 8-bit melodies (manifest v2).
+      const response = await fetch(style === "8bit" ? `${src}?v=2` : src);
       if (!response.ok) throw new Error(`music fetch failed: ${response.status}`);
       const data = await response.arrayBuffer();
       const buffer = await ctx.decodeAudioData(data);

@@ -60,6 +60,7 @@ function installGlobals(): void {
 }
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
+const fetched8bit = (index: number) => `${trackSrc(index, "8bit")}?v=2`;
 
 describe("paired music player", () => {
   beforeEach(() => {
@@ -74,7 +75,7 @@ describe("paired music player", () => {
   it("loads only the current track lazily and plays it looped via Web Audio", async () => {
     const a = new PiezoAudio();
     await a.unlock();
-    expect(fetched).toEqual([trackSrc(0, "8bit")]);
+    expect(fetched).toEqual([fetched8bit(0)]);
     expect(started).toHaveLength(1);
     expect(started[0]!.loop).toBe(true);
     expect(a.cachedKeys).toEqual([`8bit/${MUSIC_TRACKS[0]!.id}`]);
@@ -93,7 +94,7 @@ describe("paired music player", () => {
     clock = 40; // 12.5 + 27.5 = 40 → wraps to 10
     await a.toggleStyle();
     expect(a.currentStyle).toBe("8bit");
-    expect(started[2]!.src).toBe(trackSrc(0, "8bit"));
+    expect(started[2]!.src).toBe(fetched8bit(0));
     expect(started[2]!.offset).toBeCloseTo(10, 6);
   });
 
@@ -110,16 +111,16 @@ describe("paired music player", () => {
   it("drops stale loads when tracks are switched quickly (never two tracks at once)", async () => {
     const a = new PiezoAudio();
     await a.unlock();
-    held.add(trackSrc(3, "8bit"));
+    held.add(fetched8bit(3));
     const slow = a.setTrack(3);
     await tick();
     await a.setTrack(7);
-    gates.get(trackSrc(3, "8bit"))!();
+    gates.get(fetched8bit(3))!();
     await slow;
     await tick();
     const live = started.filter((s) => !s.stopped);
     expect(live).toHaveLength(1);
-    expect(live[0]!.src).toBe(trackSrc(7, "8bit"));
+    expect(live[0]!.src).toBe(fetched8bit(7));
     expect(a.currentTrack).toBe(7);
   });
 });
