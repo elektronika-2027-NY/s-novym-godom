@@ -11,7 +11,7 @@ export interface GiftModalApi {
   setLang: (lang: Lang) => void;
 }
 
-export function titleForName(name: string, lang: Lang = "ru"): string {
+export function titleForName(name: string, lang: Lang = "en"): string {
   return sanitizeTitle(formatGreeting(name.replace(/\s+/g, " ").trim(), lang));
 }
 
@@ -70,7 +70,7 @@ export function mountGiftModal(
   let sourceImage: HTMLImageElement | null = face.image;
   let sourceUrl: string | null = face.profile.faceUrl;
   let rotation = face.profile.rotation ?? 0;
-  let currentLang: Lang = "ru";
+  let currentLang: Lang = "en";
   let drag: { x: number; y: number; ox: number; oy: number } | null = null;
 
   const workingProfile = (): ResolvedProfile => ({

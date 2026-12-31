@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { formatGreeting, STRINGS } from "./i18n";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { formatGreeting, loadLang, saveLang, STRINGS } from "./i18n";
 
 describe("i18n", () => {
   it("formats default and named greetings in RU and EN", () => {
@@ -27,5 +27,35 @@ describe("i18n", () => {
     expect(new Set(STRINGS.en.bonusThemes).size).toBe(9);
     expect(STRINGS.ru.bonusThemes[0]).toBe("ШАМПАНСКОЕ В ПОТОЛОК!");
     expect(STRINGS.en.bonusThemes[8]).toBe("MIDNIGHT FIREWORKS!");
+  });
+});
+
+describe("default language", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("starts in English when no language is saved and keeps a saved Russian choice", () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        store.set(key, value);
+      },
+    });
+    expect(loadLang()).toBe("en");
+    saveLang("ru");
+    expect(loadLang()).toBe("ru");
+    saveLang("en");
+    expect(loadLang()).toBe("en");
+  });
+
+  it("falls back to English when storage is unavailable", () => {
+    vi.stubGlobal("localStorage", {
+      getItem: () => {
+        throw new Error("unavailable");
+      },
+    });
+    expect(loadLang()).toBe("en");
   });
 });

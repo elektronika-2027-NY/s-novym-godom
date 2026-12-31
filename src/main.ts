@@ -33,45 +33,45 @@ app.innerHTML = `
   <div class="device">
     <div class="top-bar">
       <p class="luxury-edition" id="luxury-edition" translate="no">Kuzyaevo luxury edition</p>
-      <button class="gift-fab" id="gift-fab" aria-label="Своё фото и имя" title="Своё фото и имя">🎁</button>
-      <div class="svc-group svc-left" aria-label="Выбор игры и пауза">
-        <div class="small-key" data-key="gameA"><button class="small-btn" data-key="gameA" aria-label="Игра А"></button><span id="gameA-label">ИГРА А</span></div>
-        <div class="small-key" data-key="gameB"><button class="small-btn" data-key="gameB" aria-label="Игра Б"></button><span id="gameB-label">ИГРА Б</span></div>
-        <div class="small-key" data-key="pause"><button class="small-btn" data-key="pause" aria-label="Пауза" title="Пауза"></button><span id="pause-label">ПАУЗА</span></div>
+      <button class="gift-fab" id="gift-fab" aria-label="Custom photo & name" title="Custom photo & name">🎁</button>
+      <div class="svc-group svc-left" aria-label="Game selection and pause">
+        <div class="small-key" data-key="gameA"><button class="small-btn" data-key="gameA" aria-label="Game A"></button><span id="gameA-label">GAME A</span></div>
+        <div class="small-key" data-key="gameB"><button class="small-btn" data-key="gameB" aria-label="Game B"></button><span id="gameB-label">GAME B</span></div>
+        <div class="small-key" data-key="pause"><button class="small-btn" data-key="pause" aria-label="Pause" title="Pause"></button><span id="pause-label">PAUSE</span></div>
       </div>
-      <div class="svc-group svc-right" aria-label="Громкость, звук и мелодия">
-        <div class="small-key" data-key="shuffle"><button class="small-btn" data-key="shuffle" aria-label="Случайные мелодии: вкл (меняются после разбитого шарика)" title="Случайные мелодии: вкл (меняются после разбитого шарика)" aria-pressed="true"></button><span id="shuffle-label">СЛУЧ:ВКЛ</span></div>
-        <div class="small-key" data-key="style"><button class="small-btn" data-key="style" aria-label="Стиль: 8-бит" title="Стиль: 8-бит"></button><span id="style-label">8-БИТ</span></div>
-        <div class="small-key" data-key="volume"><button class="small-btn" data-key="volume" aria-label="Громкость музыки: 100%" title="Громкость музыки: 100%"></button><span id="volume-label">ГРОМ: 100%</span></div>
-        <div class="small-key" data-key="sound"><button class="small-btn" data-key="sound" aria-label="Звук: музыка и эффекты" title="Звук: музыка и эффекты"></button><span id="sound-label">ЗВУК: ВСЁ</span></div>
-        <div class="small-key" data-key="music"><button class="small-btn" data-key="music" aria-label="Music track"></button><span id="music-label">ТРЕК</span></div>
+      <div class="svc-group svc-right" aria-label="Volume, sound and melody">
+        <div class="small-key" data-key="shuffle"><button class="small-btn" data-key="shuffle" aria-label="Random melodies: on (change after a broken bauble)" title="Random melodies: on (change after a broken bauble)" aria-pressed="true"></button><span id="shuffle-label">RAND: ON</span></div>
+        <div class="small-key" data-key="style"><button class="small-btn" data-key="style" aria-label="Style: 8-bit" title="Style: 8-bit"></button><span id="style-label">8-BIT</span></div>
+        <div class="small-key" data-key="volume"><button class="small-btn" data-key="volume" aria-label="Music volume: 100%" title="Music volume: 100%"></button><span id="volume-label">VOL: 100%</span></div>
+        <div class="small-key" data-key="sound"><button class="small-btn" data-key="sound" aria-label="Sound: music and effects" title="Sound: music and effects"></button><span id="sound-label">SOUND: ALL</span></div>
+        <div class="small-key" data-key="music"><button class="small-btn" data-key="music" aria-label="Music track"></button><span id="music-label">TRACK</span></div>
       </div>
-      <button class="fs-fab hidden" id="fs-fab" type="button" title="Во весь экран" aria-label="Во весь экран"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/></svg></button>
+      <button class="fs-fab hidden" id="fs-fab" type="button" title="Fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/></svg></button>
     </div>
     <div class="stage">
       <div class="left-rail">
         <div class="pad">
-          <div class="catch-key"><button class="big-btn" data-chute="leftUp" aria-label="Левая верхняя ветка"></button></div>
-          <div class="catch-key"><button class="big-btn" data-chute="leftMid" aria-label="Левая средняя ветка"></button></div>
-          <div class="catch-key"><button class="big-btn" data-chute="leftDown" aria-label="Левая нижняя ветка"></button></div>
+          <div class="catch-key"><button class="big-btn" data-chute="leftUp" aria-label="Left upper branch"></button></div>
+          <div class="catch-key"><button class="big-btn" data-chute="leftMid" aria-label="Left middle branch"></button></div>
+          <div class="catch-key"><button class="big-btn" data-chute="leftDown" aria-label="Left lower branch"></button></div>
         </div>
       </div>
       <div class="screen-column">
         <div class="screen-frame">
-          <h1 class="title" id="greeting">С Новым годом!</h1>
+          <h1 class="title" id="greeting">Happy New Year!</h1>
           <div class="screen-wrap">
             <img class="lcd-bg" id="lcd-bg" src="./assets/lcd_clean_bg.png" alt="" />
             <canvas id="lcd"></canvas>
           </div>
-          <p class="screen-caption" id="screen-caption">ЭЛЕКТРОНИКА 2027</p>
-          <button type="button" class="lang-switch" id="lang-switch" aria-label="Переключить язык: Русский / English"><span class="lang-opt active" data-lang="ru">RU</span><span class="lang-sep">/</span><span class="lang-opt" data-lang="en">EN</span></button>
+          <p class="screen-caption" id="screen-caption">ELEKTRONIKA 2027</p>
+          <button type="button" class="lang-switch" id="lang-switch" aria-label="Switch language: Russian / English"><span class="lang-opt" data-lang="ru">RU</span><span class="lang-sep">/</span><span class="lang-opt active" data-lang="en">EN</span></button>
         </div>
       </div>
       <div class="right-rail">
         <div class="pad">
-          <div class="catch-key"><button class="big-btn" data-chute="rightUp" aria-label="Правая верхняя ветка"></button></div>
-          <div class="catch-key"><button class="big-btn" data-chute="rightMid" aria-label="Правая средняя ветка"></button></div>
-          <div class="catch-key"><button class="big-btn" data-chute="rightDown" aria-label="Правая нижняя ветка"></button></div>
+          <div class="catch-key"><button class="big-btn" data-chute="rightUp" aria-label="Right upper branch"></button></div>
+          <div class="catch-key"><button class="big-btn" data-chute="rightMid" aria-label="Right middle branch"></button></div>
+          <div class="catch-key"><button class="big-btn" data-chute="rightDown" aria-label="Right lower branch"></button></div>
         </div>
       </div>
     </div>
@@ -79,15 +79,15 @@ app.innerHTML = `
   <div class="portrait-prompt" id="portrait" role="dialog" aria-modal="true" aria-labelledby="portrait-title">
     <div class="portrait-card">
       <div class="brand-badge" aria-hidden="true">
-        <span class="brand-mark">ЭЛЕКТРОНИКА</span>
+        <span class="brand-mark">ELEKTRONIKA</span>
       </div>
       <div class="rotate-icon" aria-hidden="true">
         <span class="rotate-phone"></span>
         <span class="rotate-arrow"></span>
       </div>
-      <h2 id="portrait-title">Поверните телефон горизонтально</h2>
-      <p id="portrait-body">Для игры в «Электронику-2027» нужен альбомный режим и крепкие нервы</p>
-      <img class="portrait-santa" src="./assets/santa_panic.png" alt="Дед Мороз в бешенстве с консолью" />
+      <h2 id="portrait-title">Rotate your phone sideways</h2>
+      <p id="portrait-body">Elektronika 2027 needs landscape mode and steady nerves</p>
+      <img class="portrait-santa" src="./assets/santa_panic.png" alt="Furious Santa with a game console" />
     </div>
   </div>
 `;
@@ -389,6 +389,10 @@ function applyLang(lang: Lang): void {
   gameBLabel.textContent = tr.gameB;
   pauseLabel.textContent = tr.pause;
   screenCaption.textContent = tr.caption;
+  const brand = document.querySelector<HTMLElement>(".brand-mark");
+  if (brand) brand.textContent = lang === "ru" ? "ЭЛЕКТРОНИКА" : "ELEKTRONIKA";
+  const portraitSanta = document.querySelector<HTMLImageElement>(".portrait-santa");
+  if (portraitSanta) portraitSanta.alt = lang === "ru" ? "Дед Мороз в бешенстве с консолью" : "Furious Santa with a game console";
   giftFab.title = tr.giftTitle;
   giftFab.setAttribute("aria-label", tr.giftTitle);
   portraitTitle.textContent = tr.portraitTitle;
@@ -707,4 +711,6 @@ function registerPwa(): void {
   }
 }
 
+// Render the default or saved language before the asynchronous boot.
+applyLang(currentLang);
 void boot();

@@ -111,7 +111,7 @@ export function drawLcd(
   timeMs: number,
   background: HTMLImageElement | null = null,
   paused = false,
-  lang: Lang = "ru",
+  lang: Lang = "en",
   musicBadge = "",
   trackTitle: TrackTitleNotice | null = null,
 ): void {

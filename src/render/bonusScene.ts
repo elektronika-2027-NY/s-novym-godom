@@ -1716,7 +1716,7 @@ export function drawBonusScene(
   ctx: CanvasRenderingContext2D,
   state: GameSnapshot,
   face: FaceDrawState,
-  lang: Lang = "ru",
+  lang: Lang = "en",
 ): void {
   const milestone = state.bonusMilestone || 100;
   const themeIndex = bonusThemeIndex(milestone);

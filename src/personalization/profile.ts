@@ -1,4 +1,5 @@
 import { loadCustomization, type LocalCustomization } from "./storage";
+import { formatGreeting, loadLang } from "../i18n";
 
 export interface FriendRecord {
   name: string;
@@ -26,7 +27,6 @@ export interface ResolvedProfile {
   rotation?: number;
 }
 
-const DEFAULT_TITLE = "С Новым годом!";
 
 export async function resolveProfile(search = window.location.search, hash = window.location.hash): Promise<ResolvedProfile> {
   const params = new URLSearchParams(search);
@@ -41,7 +41,7 @@ export async function resolveProfile(search = window.location.search, hash = win
       source: "friend",
       giftMode: true,
       name: friend.name || friendSlug,
-      title: sanitizeTitle(params.get("title") ?? friend.title ?? DEFAULT_TITLE),
+      title: sanitizeTitle(params.get("title") ?? friend.title ?? formatGreeting("", loadLang())),
       faceUrl: resolveFaceUrl(friend.face, friendSlug),
       zoom: num(params.get("zoom"), friend.zoom ?? 1),
       offsetX: num(params.get("x") ?? params.get("offsetX"), friend.offsetX ?? 0),
@@ -56,7 +56,7 @@ export async function resolveProfile(search = window.location.search, hash = win
       source: "params",
       giftMode: true,
       name: params.get("name") ?? "",
-      title: sanitizeTitle(params.get("title") ?? hashParams.get("title") ?? DEFAULT_TITLE),
+      title: sanitizeTitle(params.get("title") ?? hashParams.get("title") ?? formatGreeting("", loadLang())),
       faceUrl: faceParam,
       zoom: num(params.get("zoom") ?? hashParams.get("zoom"), 1),
       offsetX: num(params.get("x") ?? hashParams.get("x"), 0),
@@ -78,7 +78,7 @@ export function defaultProfile(title?: string | null): ResolvedProfile {
     source: "default",
     giftMode: false,
     name: "",
-    title: sanitizeTitle(title ?? DEFAULT_TITLE),
+    title: sanitizeTitle(title ?? formatGreeting("", loadLang())),
     faceUrl: null,
     zoom: 1,
     offsetX: 0,
@@ -93,7 +93,7 @@ export function fromLocal(local: LocalCustomization): ResolvedProfile {
     source: "local",
     giftMode: false,
     name: local.name,
-    title: sanitizeTitle(local.title || DEFAULT_TITLE),
+    title: sanitizeTitle(local.title || formatGreeting("", loadLang())),
     faceUrl: local.faceDataUrl,
     zoom: local.zoom,
     offsetX: local.offsetX,
@@ -140,7 +140,7 @@ export function isSafeFaceUrl(url: string): boolean {
 }
 
 export function sanitizeTitle(title: string): string {
-  return title.replace(/\s+/g, " ").trim().slice(0, 42) || DEFAULT_TITLE;
+  return title.replace(/\s+/g, " ").trim().slice(0, 42) || formatGreeting("", loadLang());
 }
 
 export function sanitizeSlug(slug: string): string {
@@ -188,7 +188,7 @@ export function friendJsonEntry(slug: string, record: FriendRecord): string {
   const clean = sanitizeSlug(slug) || "friend";
   const body = {
     name: record.name,
-    title: record.title || DEFAULT_TITLE,
+    title: record.title || formatGreeting("", loadLang()),
     face: record.face || `${clean}.png`,
     zoom: Number((record.zoom ?? 1).toFixed(2)),
     offsetX: Math.round(record.offsetX ?? 0),

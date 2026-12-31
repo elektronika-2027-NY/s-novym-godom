@@ -6,9 +6,9 @@ const LANG_KEY = "ny_egg_lang";
 
 export function loadLang(): Lang {
   try {
-    return localStorage.getItem(LANG_KEY) === "en" ? "en" : "ru";
+    return localStorage.getItem(LANG_KEY) === "ru" ? "ru" : "en";
   } catch {
-    return "ru";
+    return "en";
   }
 }
 
