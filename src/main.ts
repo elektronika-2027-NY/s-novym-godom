@@ -24,6 +24,8 @@ import {
 } from "./personalization/storage";
 import { drawLcd, santaHatReady, type FaceDrawState } from "./render/lcd";
 import { mountGiftModal } from "./ui/giftModal";
+import { isIosDevice, shouldShowFullscreenButton, supportsFullscreen } from "./ui/fullscreen";
+import { mountFullscreenHint } from "./ui/fullscreenHint";
 import { needsRotatePrompt } from "./ui/orientation";
 import { formatGreeting, loadLang, saveLang, STRINGS, type Lang } from "./i18n";
 
@@ -258,11 +260,10 @@ function fullscreenElement(): Element | null {
   return document.fullscreenElement ?? doc.webkitFullscreenElement ?? null;
 }
 
+const iosFullscreenHint = mountFullscreenHint(document.body, fsFab);
+
 function fullscreenSupported(): boolean {
-  const root = document.documentElement as FullscreenRoot;
-  const doc = document as FullscreenDocument;
-  const enabled = document.fullscreenEnabled || doc.webkitFullscreenEnabled;
-  return Boolean(enabled !== false && (root.requestFullscreen || root.webkitRequestFullscreen));
+  return supportsFullscreen(document as FullscreenDocument, document.documentElement as FullscreenRoot);
 }
 
 function isInstalledDisplay(): boolean {
@@ -280,6 +281,7 @@ async function enterFullscreen(): Promise<void> {
     else if (root.webkitRequestFullscreen) await root.webkitRequestFullscreen();
   } catch {
     // Fullscreen can be blocked; the edge-to-edge layout still fills the viewport.
+    if (isIosDevice()) iosFullscreenHint.open(currentLang);
   }
   updateFullscreenButton();
 }
@@ -296,12 +298,16 @@ async function exitFullscreen(): Promise<void> {
 }
 
 async function toggleFullscreen(): Promise<void> {
+  if (!fullscreenSupported() && isIosDevice()) {
+    iosFullscreenHint.open(currentLang);
+    return;
+  }
   if (fullscreenElement()) await exitFullscreen();
   else await enterFullscreen();
 }
 
 function updateFullscreenButton(): void {
-  const show = fullscreenSupported() && !isInstalledDisplay();
+  const show = shouldShowFullscreenButton(fullscreenSupported(), isIosDevice(), isInstalledDisplay());
   fsFab.classList.toggle("hidden", !show);
   const active = Boolean(fullscreenElement());
   const tr = STRINGS[currentLang];
@@ -416,6 +422,7 @@ function applyLang(lang: Lang): void {
   updateMusicControlLabels();
   updateFullscreenButton();
   modal.setLang(lang);
+  iosFullscreenHint.setLang(lang);
 }
 
 function cycleVolume(): void {

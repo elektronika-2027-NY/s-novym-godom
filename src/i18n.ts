@@ -46,6 +46,10 @@ export interface UiStrings {
   giftTitle: string;
   fsEnter: string;
   fsExit: string;
+  iosFsTitle: string;
+  iosFsSteps: string;
+  iosFsNote: string;
+  iosFsClose: string;
   miss: string;
   pauseBanner: string;
   gameOver: string;
@@ -99,6 +103,10 @@ export const STRINGS: Record<Lang, UiStrings> = {
     giftTitle: "Своё фото и имя",
     fsEnter: "Во весь экран",
     fsExit: "Выйти из полного экрана",
+    iosFsTitle: "Полный экран на iPhone",
+    iosFsSteps: "В Safari нажмите «Поделиться» (квадрат со стрелкой вверх) → «На экран „Домой“» → «Добавить», затем откройте игру с иконки.",
+    iosFsNote: "Если ссылка открыта в Telegram или другом мессенджере, сначала нажмите «Открыть в Safari».",
+    iosFsClose: "Понятно",
     miss: "ПРОМАХ",
     pauseBanner: "ПАУЗА",
     gameOver: "ИГРА ОКОНЧЕНА",
@@ -160,6 +168,10 @@ export const STRINGS: Record<Lang, UiStrings> = {
     giftTitle: "Custom photo & name",
     fsEnter: "Fullscreen",
     fsExit: "Exit fullscreen",
+    iosFsTitle: "Fullscreen on iPhone",
+    iosFsSteps: "In Safari, tap Share (square with up arrow) → Add to Home Screen → Add, then open the game from the icon.",
+    iosFsNote: "If opened inside Telegram or another messenger, tap “Open in Safari” first.",
+    iosFsClose: "Got it",
     miss: "MISS",
     pauseBanner: "PAUSE",
     gameOver: "GAME OVER",

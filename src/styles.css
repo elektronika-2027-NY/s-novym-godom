@@ -1324,3 +1324,125 @@ body.portrait-locked .fs-fab {
     letter-spacing: 0.02em;
   }
 }
+
+
+/* ===== iOS fullscreen hint ===== */
+.ios-fs-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 21;
+  display: none;
+  place-items: center;
+  padding:
+    max(12px, env(safe-area-inset-top))
+    max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-left));
+  background: rgba(0, 0, 0, 0.62);
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+
+.ios-fs-backdrop.open {
+  display: grid;
+}
+
+.ios-fs-dialog {
+  width: min(420px, 100%);
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  background: #f4f1ea;
+  color: #222;
+  border-radius: 16px;
+  padding: 18px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+  font-family: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.ios-fs-dialog h2 {
+  margin: 0 0 8px;
+  color: var(--title);
+  font-size: 20px;
+}
+
+.ios-fs-dialog p {
+  margin: 0 0 12px;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.ios-fs-dialog #ios-fs-note {
+  margin-bottom: 16px;
+  color: #4a403c;
+  font-size: 14px;
+}
+
+.ios-fs-close {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-radius: 12px;
+  padding: 10px 18px;
+  background: #b3161c;
+  color: #fff;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #6e0b0f;
+}
+
+.ios-fs-close:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #6e0b0f;
+}
+
+.ios-fs-close:focus-visible {
+  outline: 3px solid var(--rim);
+  outline-offset: 3px;
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .ios-fs-dialog {
+    width: min(480px, 100%);
+    padding: 14px 18px;
+  }
+
+  .ios-fs-dialog h2 {
+    margin-bottom: 6px;
+    font-size: 18px;
+  }
+
+  .ios-fs-dialog p {
+    margin-bottom: 8px;
+    font-size: 15px;
+    line-height: 1.35;
+  }
+
+  .ios-fs-dialog #ios-fs-note {
+    margin-bottom: 12px;
+    font-size: 13px;
+  }
+
+  .ios-fs-close {
+    width: auto;
+    min-width: 120px;
+    min-height: 40px;
+    margin-left: auto;
+    padding: 7px 20px;
+    font-size: 16px;
+  }
+}
+
+/* Keep the fullscreen button hidden in installed apps and unsupported browsers. */
+.top-bar .fs-fab.hidden {
+  display: none;
+}
