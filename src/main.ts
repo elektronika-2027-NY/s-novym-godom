@@ -34,7 +34,6 @@ const app = document.querySelector<HTMLDivElement>("#app")!;
 app.innerHTML = `
   <div class="device">
     <div class="top-bar">
-      <p class="luxury-edition" id="luxury-edition" translate="no">Kuzyaevo luxury edition</p>
       <button class="gift-fab" id="gift-fab" aria-label="Custom photo & name" title="Custom photo & name">🎁</button>
       <div class="svc-group svc-left" aria-label="Game selection and pause">
         <div class="small-key" data-key="gameA"><button class="small-btn" data-key="gameA" aria-label="Game A"></button><span id="gameA-label">GAME A</span></div>
