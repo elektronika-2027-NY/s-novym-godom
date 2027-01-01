@@ -34,7 +34,6 @@ var Xi=Object.defineProperty;var Ji=(e,t,i)=>t in e?Xi(e,t,{enumerable:!0,config
   `,e.appendChild(i);const s=i.querySelector("#ios-fs-title"),a=i.querySelector("#ios-fs-steps"),n=i.querySelector("#ios-fs-note"),o=i.querySelector(".ios-fs-close"),l=()=>i.classList.contains("open"),r=()=>{i.classList.remove("open"),t.focus({preventScroll:!0})};return i.addEventListener("click",f=>{(f.target===i||f.target===o)&&r()}),window.addEventListener("keydown",f=>{l()&&(f.key==="Escape"?(f.preventDefault(),r()):f.key==="Tab"?(f.preventDefault(),o.focus({preventScroll:!0})):(f.key===" "||f.key==="Enter")&&f.target===o&&(f.preventDefault(),r()),f.stopImmediatePropagation())},!0),{open:f=>{h(f),i.classList.add("open"),o.focus({preventScroll:!0})},setLang:h};function h(f){const u=q[f];s.textContent=u.iosFsTitle,a.textContent=u.iosFsSteps,n.textContent=u.iosFsNote,o.textContent=u.iosFsClose}}function Ja(e,t){return e<=0||t<=0||t<=e?!1:e<=900?!0:e<1100}const Mt=document.querySelector("#app");Mt.innerHTML=`
   <div class="device">
     <div class="top-bar">
-      <p class="luxury-edition" id="luxury-edition" translate="no">Kuzyaevo luxury edition</p>
       <button class="gift-fab" id="gift-fab" aria-label="Custom photo & name" title="Custom photo & name">🎁</button>
       <div class="svc-group svc-left" aria-label="Game selection and pause">
         <div class="small-key" data-key="gameA"><button class="small-btn" data-key="gameA" aria-label="Game A"></button><span id="gameA-label">GAME A</span></div>
